@@ -102,3 +102,51 @@ export interface ValidationResult {
   rowSummaries: RowValidationSummary[];
   totals: PatternTotals;
 }
+
+export interface StitchNode {
+  id: number;
+  rowIndex: number;
+  rowNumber: number;
+  rowLabel: string;
+  sourceLine: number;
+  stitchIndexInRow: number;
+  stitch: CanonicalStitch;
+  baseStitch?: BaseStitch;
+  height: number;
+  loop: LoopMode;
+  colorKey: string;
+  parentIds: number[];
+  prevInRowId: number | null;
+  nextInRowId: number | null;
+}
+
+export interface SpringEdge {
+  a: number;
+  b: number;
+  restLength: number;
+  stiffness: number;
+  kind: 'horizontal' | 'vertical' | 'bend';
+}
+
+export interface StitchGraph {
+  nodes: StitchNode[];
+  edges: SpringEdge[];
+  rowCount: number;
+  isInTheRound: boolean;
+  maxRowStitches: number;
+}
+
+export interface SolvedBounds {
+  min: [number, number, number];
+  max: [number, number, number];
+  radius: number;
+}
+
+export interface SolvedMesh {
+  positions: Float32Array;
+  tangents: Float32Array;
+  ups: Float32Array;
+  bounds: SolvedBounds;
+  iterations: number;
+  solveTimeMs: number;
+}

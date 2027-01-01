@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -17,14 +17,14 @@ import CodeIcon from '@mui/icons-material/Code';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import ViewAgendaOutlinedIcon from '@mui/icons-material/ViewAgendaOutlined';
-import ViewInArIcon from '@mui/icons-material/ViewInAr';
 import {
   storageRepository,
   type Pattern,
   type Project,
   type Terminology,
 } from '../db';
-import { analyzePattern, type ValidationResult } from '../engine';
+import { analyzePattern, buildStitchGraph, solveStitchGraph } from '../engine';
+import { useThemeMode } from '../context/ThemeModeContext';
 import {
   PatternEditor,
   type PatternEditorHandle,
@@ -33,165 +33,14 @@ import {
 import { StitchShortcutBar } from '../components/editor/StitchShortcutBar';
 import { ValidationBanner } from '../components/editor/ValidationBanner';
 
+const CrochetScene = lazy(() => import('../components/viewer3d/CrochetScene'));
+
 type SheetMode = 'canvas' | 'split' | 'editor';
 type SheetTab = 'editor' | 'tracker';
 
-function resolveColor(
-  colorKey: string,
-  yarnPalette: Record<string, string>,
-  fallback: string
-): string {
-  if (colorKey.startsWith('#')) return colorKey;
-  return yarnPalette[colorKey] ?? fallback;
-}
-
-function RoundProfilePreview({
-  validation,
-  yarnPalette,
-  defaultColor,
-}: {
-  validation: ValidationResult;
-  yarnPalette: Record<string, string>;
-  defaultColor: string;
-}) {
-  const expandedRounds = useMemo(() => {
-    const out: { label: string; stitches: number; color: string; status: string }[] = [];
-    for (const r of validation.rowSummaries) {
-      const count = Math.max(1, r.rowEnd - r.rowStart + 1);
-      const primaryColor = resolveColor(
-        r.colorsUsed[0] ?? 'A',
-        yarnPalette,
-        defaultColor
-      );
-      for (let k = 0; k < count; k += 1) {
-        out.push({
-          label: count > 1 ? `R${r.rowStart + k}` : r.label,
-          stitches: r.produced,
-          color: primaryColor,
-          status: r.status,
-        });
-      }
-    }
-    return out;
-  }, [validation.rowSummaries, yarnPalette, defaultColor]);
-
-  if (expandedRounds.length === 0) {
-    return (
-      <Stack
-        spacing={1}
-        sx={{ alignItems: 'center', justifyContent: 'center', height: '100%', px: 2 }}
-      >
-        <ViewInArIcon sx={{ fontSize: 44, color: 'primary.main', opacity: 0.7 }} />
-        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
-          Write crochet shorthand below or pick a template to see your live round profile.
-        </Typography>
-        <Chip
-          size="small"
-          label="Interactive 3D Mesh arrives in Phase 3"
-          variant="outlined"
-        />
-      </Stack>
-    );
-  }
-
-  const maxStitches = Math.max(1, validation.totals.maxRowStitches);
-  const svgWidth = 280;
-  const svgHeight = 160;
-  const topPad = 14;
-  const bottomPad = 14;
-  const usableHeight = svgHeight - topPad - bottomPad;
-  const step = Math.min(20, usableHeight / Math.max(1, expandedRounds.length));
-  const barHeight = Math.max(4, step * 0.74);
-  const startY = svgHeight - bottomPad - step * expandedRounds.length;
-
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-        width: '100%',
-        px: 2,
-        gap: 1,
-      }}
-    >
-      <Box
-        component="svg"
-        viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-        aria-label="Live crochet round silhouette preview"
-        sx={{
-          width: '100%',
-          maxWidth: 320,
-          maxHeight: '72%',
-          overflow: 'visible',
-        }}
-      >
-        {/* Center vertical axis guide */}
-        <line
-          x1={svgWidth / 2}
-          y1={topPad - 4}
-          x2={svgWidth / 2}
-          y2={svgHeight - bottomPad + 4}
-          stroke="currentColor"
-          strokeOpacity={0.12}
-          strokeDasharray="3 3"
-        />
-
-        {expandedRounds.map((round, index) => {
-          const widthRatio = Math.max(0.14, round.stitches / maxStitches);
-          const barWidth = widthRatio * 200;
-          const x = (svgWidth - barWidth) / 2;
-          const y = startY + (expandedRounds.length - 1 - index) * step;
-          const strokeColor =
-            round.status === 'error'
-              ? '#d32f2f'
-              : round.status === 'warning'
-                ? '#ed6c02'
-                : 'rgba(0,0,0,0.18)';
-
-          return (
-            <g key={`${round.label}-${index}`}>
-              <rect
-                x={x}
-                y={y}
-                width={barWidth}
-                height={barHeight}
-                rx={barHeight / 2}
-                fill={round.color}
-                fillOpacity={round.status === 'error' ? 0.55 : 0.9}
-                stroke={strokeColor}
-                strokeWidth={round.status === 'ok' ? 1 : 2}
-              />
-            </g>
-          );
-        })}
-      </Box>
-
-      <Stack
-        direction="row"
-        spacing={0.75}
-        useFlexGap
-        sx={{ flexWrap: 'wrap', justifyContent: 'center' }}
-      >
-        <Chip size="small" label={`${expandedRounds.length} rounds`} />
-        <Chip size="small" label={`${validation.totals.stitches} sts`} variant="outlined" />
-        <Chip size="small" label={`max ${maxStitches}`} variant="outlined" />
-        <Chip
-          size="small"
-          icon={<ViewInArIcon />}
-          label="3D Mesh · Phase 3"
-          color="primary"
-          variant="outlined"
-        />
-      </Stack>
-    </Box>
-  );
-}
-
 export function StudioPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const { mode } = useThemeMode();
   const editorRef = useRef<PatternEditorHandle | null>(null);
 
   const [project, setProject] = useState<Project | null>(null);
@@ -363,6 +212,17 @@ export function StudioPage() {
     [sourceText, terminology]
   );
 
+  const graph = useMemo(() => buildStitchGraph(parsed), [parsed]);
+  const solved = useMemo(() => solveStitchGraph(graph), [graph]);
+
+  const errorLines = useMemo(() => {
+    const set = new Set<number>();
+    for (const d of validation.diagnostics) {
+      if (d.severity === 'error') set.add(d.lineNumber);
+    }
+    return set;
+  }, [validation.diagnostics]);
+
   // Merge @color declarations from pattern text into visual preview palette
   const effectivePalette = useMemo(
     () => ({ ...yarnPalette, ...parsed.paletteDeclarations }),
@@ -431,9 +291,9 @@ export function StudioPage() {
   }
 
   const canvasHeight =
-    sheetMode === 'canvas' ? '78%' : sheetMode === 'editor' ? '22%' : '46%';
+    sheetMode === 'canvas' ? '78%' : sheetMode === 'editor' ? '22%' : '52%';
   const sheetHeight =
-    sheetMode === 'canvas' ? '22%' : sheetMode === 'editor' ? '78%' : '54%';
+    sheetMode === 'canvas' ? '22%' : sheetMode === 'editor' ? '78%' : '48%';
 
   return (
     <Box
@@ -446,75 +306,131 @@ export function StudioPage() {
         overflow: 'hidden',
       }}
     >
-      {/* Top Preview Pane (Phase 3 3D canvas slot) */}
+      {/* Top Interactive 3D Canvas Pane */}
       <Box
         sx={{
           position: 'relative',
-          height: { xs: canvasHeight, md: '44%' },
-          minHeight: 110,
+          height: { xs: canvasHeight, md: '52%' },
+          minHeight: 120,
           display: 'flex',
           flexDirection: 'column',
-          bgcolor: 'background.default',
+          bgcolor: mode === 'dark' ? '#1A1715' : '#F4EFE6',
           borderBottom: 1,
           borderColor: 'divider',
           transition: 'height 180ms ease',
           overflow: 'hidden',
         }}
       >
-        {/* Floating Studio Header */}
+        <Suspense
+          fallback={
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '100%',
+                height: '100%',
+              }}
+            >
+              <CircularProgress size={32} />
+            </Box>
+          }
+        >
+          <CrochetScene
+            graph={graph}
+            solved={solved}
+            yarnPalette={effectivePalette}
+            defaultColor={project.defaultColor}
+            errorLines={errorLines}
+            darkMode={mode === 'dark'}
+          />
+        </Suspense>
+
+        {/* Floating Studio Header Overlay */}
         <Stack
           direction="row"
           spacing={1}
           sx={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
             px: 1,
             py: 0.5,
             alignItems: 'center',
             justifyContent: 'space-between',
-            flexShrink: 0,
+            pointerEvents: 'none',
           }}
         >
-          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+          <Stack
+            direction="row"
+            spacing={0.5}
+            sx={{
+              alignItems: 'center',
+              minWidth: 0,
+              pointerEvents: 'auto',
+              bgcolor: 'background.paper',
+              opacity: 0.92,
+              borderRadius: 3,
+              pr: 1,
+              border: 1,
+              borderColor: 'divider',
+            }}
+          >
             <Tooltip title="Back to Projects">
               <IconButton
                 component={RouterLink}
                 to="/"
                 size="small"
                 aria-label="Back to Projects"
-                sx={{ minWidth: 40, minHeight: 40 }}
+                sx={{ minWidth: 38, minHeight: 38 }}
               >
                 <ArrowBackIcon fontSize="small" />
               </IconButton>
             </Tooltip>
             <Box
               sx={{
-                width: 12,
-                height: 12,
+                width: 11,
+                height: 11,
                 borderRadius: '50%',
                 bgcolor: project.defaultColor,
                 border: '1px solid rgba(0,0,0,0.2)',
                 flexShrink: 0,
               }}
             />
-            <Typography variant="subtitle1" noWrap sx={{ fontWeight: 700 }}>
+            <Typography
+              variant="subtitle2"
+              noWrap
+              sx={{ fontWeight: 700, maxWidth: { xs: 140, sm: 260 } }}
+            >
               {project.name}
             </Typography>
             <Chip
               size="small"
               label={`v${pattern.version}`}
               variant="outlined"
-              sx={{ height: 22, fontSize: '0.7rem', flexShrink: 0 }}
+              sx={{ height: 20, fontSize: '0.68rem', flexShrink: 0 }}
             />
           </Stack>
 
           <Stack
             direction="row"
             spacing={0.25}
-            sx={{ display: { xs: 'flex', md: 'none' }, flexShrink: 0 }}
+            sx={{
+              display: { xs: 'flex', md: 'none' },
+              flexShrink: 0,
+              pointerEvents: 'auto',
+              bgcolor: 'background.paper',
+              opacity: 0.92,
+              borderRadius: 3,
+              border: 1,
+              borderColor: 'divider',
+            }}
           >
-            <Tooltip title="Expand preview">
+            <Tooltip title="Expand 3D preview">
               <IconButton
                 size="small"
-                aria-label="Expand preview"
+                aria-label="Expand 3D preview"
                 color={sheetMode === 'canvas' ? 'primary' : 'default'}
                 onClick={() => setSheetMode('canvas')}
                 sx={{ minWidth: 36, minHeight: 36 }}
@@ -546,20 +462,12 @@ export function StudioPage() {
             </Tooltip>
           </Stack>
         </Stack>
-
-        <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', alignItems: 'center' }}>
-          <RoundProfilePreview
-            validation={validation}
-            yarnPalette={effectivePalette}
-            defaultColor={project.defaultColor}
-          />
-        </Box>
       </Box>
 
       {/* Bottom Collapsible Sheet */}
       <Box
         sx={{
-          height: { xs: sheetHeight, md: '56%' },
+          height: { xs: sheetHeight, md: '48%' },
           display: 'flex',
           flexDirection: 'column',
           minHeight: 0,

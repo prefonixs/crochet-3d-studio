@@ -12,7 +12,9 @@ export function analyzePattern(
   return { parsed, validation };
 }
 
+export { buildStitchGraph, getStitchHeight } from './graphBuilder';
 export { parsePattern } from './parser';
+export { solveStitchGraph } from './solver3d';
 export { validatePattern } from './validator';
 export type {
   BaseStitch,
@@ -26,6 +28,11 @@ export type {
   PatternTotals,
   RepeatNodeAst,
   RowValidationSummary,
+  SolvedBounds,
+  SolvedMesh,
+  SpringEdge,
+  StitchGraph,
+  StitchNode,
   StitchNodeAst,
   ValidationDiagnostic,
   ValidationResult,

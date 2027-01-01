@@ -13,11 +13,13 @@
 | **PWA** | `vite-plugin-pwa` 1 (`autoUpdate`) | `192x192` & `512x512` PNG icons in `public/`, offline precaching |
 | **Routing** | `react-router-dom` 7 | `/` → `ProjectsPage`, `/studio/:projectId` → `StudioPage` |
 | **Local DB** | `dexie` 4 (IndexedDB) | Versioned schema, atomic `rw` transactions |
-| **3D Engine** *(Phase 3)* | `three` (+ `@react-three/fiber` if bundle-friendly) | `InstancedMesh` for 60fps mobile rendering |
+| **3D Engine** | `three` 0.188 (vanilla `InstancedMesh` + `OrbitControls`) | Lazy-loaded chunk (`three-vendor`), zero R3F overhead, 60fps mobile rendering |
+| **Testing** | `vitest` 3 (`npm test`) | Pure TypeScript unit tests for parser, validator, graph builder, and 3D solver |
 
 **Build & Verification:**
 - `npm run dev` — start local Vite dev server
 - `npm run build` — runs `tsc --noEmit && vite build` (must pass with zero errors at the end of every phase)
+- `npm test` — runs `vitest run` for `src/engine/` unit tests
 - `npm run preview` — preview production build locally
 
 ---
@@ -34,7 +36,8 @@ crochet app/
 ├── index.html
 ├── package.json
 ├── tsconfig.json
-├── vite.config.ts               # VitePWA manifest + Workbox precaching
+├── vite.config.ts               # VitePWA manifest + Workbox precaching + manualChunks
+├── vercel.json                  # SPA rewrite for /studio/:projectId deep links
 ├── public/
 │   ├── pwa-192x192.png          # Valid PNG icon (any)
 │   └── pwa-512x512.png          # Valid PNG icon (any & maskable)

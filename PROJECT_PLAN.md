@@ -81,11 +81,11 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - [x] Build `PatternEditor`, `StitchShortcutBar` (`R`, `sc`, `inc`, `dec`, `hdc`, `dc`, `tr`, `ch`, `sl st`, `mr`, `( ) x`), and `ValidationBanner`
 - [x] Persist pattern edits through `storageRepository.savePattern()`
 
-### Phase 3 — Stitch Graph & Lightweight 3D Preview
-- [ ] Build `src/engine/graphBuilder.ts` (AST rows/rounds → connected `StitchNode` graph)
-- [ ] Build `src/engine/solver3d.ts` (spring-relaxation 3D coordinate solver)
-- [ ] Integrate `three` (with `InstancedMesh` for 60fps mobile rendering of 1,000+ stitches)
-- [ ] Build `CrochetScene`, `StitchInstances`, and touch-friendly `CameraControls`
+### Phase 3 — Stitch Graph & Lightweight 3D Preview (Complete)
+- [x] Build `src/engine/graphBuilder.ts` (AST rows/rounds → connected `StitchNode` graph)
+- [x] Build `src/engine/solver3d.ts` (spring-relaxation 3D coordinate solver)
+- [x] Integrate `three` (with `InstancedMesh` for 60fps mobile rendering of 1,000+ stitches)
+- [x] Build `CrochetScene`, `StitchInstances`, and touch-friendly `CameraControls`
 
 ### Phase 4 — Crochet Tracker Mode
 - [ ] Build `CrochetModeBar`, `RepeatChecklist`, and `ProgressControls`
@@ -110,6 +110,9 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - Public GitHub repository created and pushed Phase 1: `https://github.com/prefonixs/crochet-3d-studio`.
 - Phase 2 engine: pure TypeScript crochet shorthand AST parser (`src/engine/parser.ts`), real-time stitch-count validator (`src/engine/validator.ts`), types/barrel (`src/engine/types.ts`, `src/engine/index.ts`), and 7 Vitest unit tests (`src/engine/__tests__/engine.test.ts`).
 - Phase 2 Studio UI: full-bleed studio layout in `AppShell`, split-pane mobile `StudioPage` with collapsible sheet and live 2D SVG round-profile silhouette preview (Phase 3 3D mesh slot), `PatternEditor` with line/stitch-count gutters, US/UK toggle, templates menu, yarn palette manager, debounced autosave via `storageRepository`, `ValidationBanner` with click-to-jump-to-line diagnostics, and `StitchShortcutBar` pinned with safe-area padding.
+- Phase 3 3D engine: stitch-graph builder (`src/engine/graphBuilder.ts`), damped `Float32Array` spring-relaxation 3D solver with orthonormal stitch frames (`src/engine/solver3d.ts`), and 6 Vitest unit tests (`src/engine/__tests__/graphAndSolver.test.ts`).
+- Phase 3 3D viewer: lazy-loaded vanilla Three.js `InstancedMesh` viewer (`src/components/viewer3d/StitchInstances.ts`, `CameraControls.tsx`, `CrochetScene.tsx`) with `Yarn` / `Both` / `Graph` modes, auto-rotate, reset camera, touch `OrbitControls`, `ResizeObserver`, and warm 3-point lighting wired into `StudioPage`.
+- Deployment & bundling: `vercel.json` SPA rewrite for `/studio/:projectId` deep links and `manualChunks` (`three-vendor`, `mui-vendor`, `react-vendor`) in `vite.config.ts`.
 
 ### Altered
 - Adapted `PWA_PLAYBOOK.md` full-stack blueprint to local-first v1 (removed Spring Boot/PostgreSQL/JWT/Cloudinary from v1 phases; deferred to v2 backlog).
