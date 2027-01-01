@@ -1,0 +1,127 @@
+# Crochet 3D Studio — Project Plan
+
+> **Living Document:** Updated at the end of every phase. Derived from `Project Brief.md` (product & v1 scope source of truth) and adapted from `PWA_PLAYBOOK.md` (phased execution, living docs, and changelog rules) for a strictly local-first v1 build.
+
+---
+
+## 1. Product Summary & v1 Scope
+
+**Crochet 3D Studio** is a **$0/month, mobile-first, offline-capable Progressive Web App (PWA)** for writing standard row/round crochet shorthand (e.g., `R5: (3 sc, inc) x6`), validating stitch counts in real time, previewing pieces in a lightweight interactive 3D stitch-graph mesh, and tracking in-progress stitching on a phone.
+
+### Non-Negotiable v1 Constraints
+- **Budget & Hosting:** $0/month free tier only (static frontend deployed to Vercel or Cloudflare Pages).
+- **Local-First (No Auth / No Backend in v1):** All user data is stored in **IndexedDB** via **Dexie.js**. Zero login screens, zero server dependencies.
+- **Repository Boundary:** All persistence is isolated behind the `StorageRepository` interface (`src/db/repository.ts`) so a Spring Boot + PostgreSQL cloud-sync implementation can be swapped in for v2 without rewriting UI or domain engine code.
+- **Storage Durability:** Request `navigator.storage.persist()` on startup and provide one-tap **JSON Export / Import backup** (protecting against iOS Safari's non-PWA storage eviction).
+- **Mobile-First PWA:** Installable (`192x192` and `512x512` PNG icons, `standalone` manifest), offline-ready via `vite-plugin-pwa`, touch-friendly controls (`44–48px` targets), light/dark theme support.
+- **Soft-Delete & Versioning:** All records carry `updatedAt`, `deletedAt`, and a monotonic `version` integer to support safe Trash/Restore UX in v1 and conflict resolution during JSON merge imports and v2 cloud sync.
+
+### Approved Phase 1 Design Decisions
+- **App Root:** Directly in `e:\crochet app\` (keeping `Project Brief.md` and `PWA_PLAYBOOK.md` intact).
+- **Project-to-Pattern Relationship:** `1:N` (`patterns.projectId` indexed). Creating a project atomically creates 1 default pattern (`partName: 'Main'`) and 1 initial `progress` record, ready for multi-part amigurumi pieces later.
+- **Soft-Delete UX:** Soft-deleted projects are hidden from the **Active** tab and viewable under a **Trash** tab with **Restore** and **Delete Forever** (with confirmation dialog).
+- **JSON Import Conflict Handling:** **Merge by ID** inside a single read-write Dexie transaction across `projects`, `patterns`, and `progress`:
+  - Absent locally → **insert**
+  - Exists locally and incoming is newer (`incoming.version > existing.version` OR `incoming.version === existing.version && incoming.updatedAt > existing.updatedAt`) → **update**
+  - Otherwise → **skip**
+  - Displays a per-entity summary (`inserted` / `updated` / `skipped`).
+
+---
+
+## 2. Dexie (`IndexedDB`) v1 Schema
+
+**Database Name:** `Crochet3DStudioDB` · **Schema Version:** `1`
+
+All three object stores share the sync/audit metadata fields:
+- `id` (`string`, UUID primary key)
+- `createdAt` (`string`, ISO-8601 timestamp)
+- `updatedAt` (`string`, ISO-8601 timestamp)
+- `deletedAt` (`string | null`, ISO timestamp when soft-deleted, `null` when active)
+- `version` (`number`, monotonic counter starting at `1`, incremented by `1` on every mutation)
+
+| Store | Primary Key & Indexes | Domain Fields |
+| :--- | :--- | :--- |
+| **`projects`** | `id, name, updatedAt, deletedAt, version` | `name: string`, `description?: string`, `terminology: 'US' \| 'UK'`, `defaultColor: string` (hex) |
+| **`patterns`** | `id, projectId, updatedAt, deletedAt, version` | `projectId: string`, `partName: string` (default `'Main'`), `sourceText: string`, `yarnPalette: Record<string, string>` |
+| **`progress`** | `id, projectId, patternId, updatedAt, deletedAt, version` | `projectId: string`, `patternId: string`, `currentRowIndex: number` (default `0`), `currentStitchIndex: number` (default `0`), `completedRepeats: Record<string, boolean>`, `notes?: string` |
+
+### Backup JSON Envelope (`schemaVersion: 1`)
+```json
+{
+  "schemaVersion": 1,
+  "app": "crochet-3d-studio",
+  "exportedAt": "2027-01-01T00:00:00.000Z",
+  "data": {
+    "projects": [],
+    "patterns": [],
+    "progress": []
+  }
+}
+```
+Soft-deleted records are included in exports so Trash state and higher `version` tombstones are preserved across devices.
+
+---
+
+## 3. Phased Delivery Checklist
+
+### Phase 1 — Foundation, Persistence & Project Management (Complete)
+- [x] Create living docs (`PROJECT_PLAN.md`, `CONVENTIONS.md`)
+- [x] Scaffold Vite + React + TypeScript + MUI + `vite-plugin-pwa` + `react-router-dom` + `dexie`
+- [x] Generate valid placeholder PNG icons (`public/pwa-192x192.png`, `public/pwa-512x512.png`)
+- [x] Implement Dexie v1 schema (`src/db/dexie.ts`) and `StorageRepository` boundary (`src/db/repository.ts`, `src/db/dexieRepository.ts`, `src/db/index.ts`)
+- [x] Wire `navigator.storage.persist()` helper (`src/utils/storagePersistence.ts`) and surface persistence status in UI
+- [x] Build `AppShell`, `BackupDialog` (JSON export & merge-by-ID import), light/dark theme toggle, and `ProjectsPage` (Active + Trash tabs, search, create, rename, soft-delete with undo, restore, permanent delete)
+- [x] Add stub `StudioPage` route (`/studio/:projectId`) for Phase 2+
+- [x] Verify `npm run build` passes with zero TypeScript/Vite errors and PWA artifacts exist in `dist/`
+
+### Phase 2 — Pattern Parser, Validator & Mobile Editor UI
+- [ ] Build `src/engine/parser.ts` (tokenizer + AST parser supporting US & UK terms, repeats, color changes)
+- [ ] Build `src/engine/validator.ts` (stitch-count & consumed-vs-produced checker)
+- [ ] Build split-pane mobile `StudioPage` layout (top 50–55% 3D viewport placeholder, bottom collapsible sheet)
+- [ ] Build `PatternEditor`, `StitchShortcutBar` (`R`, `sc`, `inc`, `dec`, `hdc`, `dc`, `tr`, `ch`, `sl st`, `mr`, `( ) x`), and `ValidationBanner`
+- [ ] Persist pattern edits through `storageRepository.savePattern()`
+
+### Phase 3 — Stitch Graph & Lightweight 3D Preview
+- [ ] Build `src/engine/graphBuilder.ts` (AST rows/rounds → connected `StitchNode` graph)
+- [ ] Build `src/engine/solver3d.ts` (spring-relaxation 3D coordinate solver)
+- [ ] Integrate `three` (with `InstancedMesh` for 60fps mobile rendering of 1,000+ stitches)
+- [ ] Build `CrochetScene`, `StitchInstances`, and touch-friendly `CameraControls`
+
+### Phase 4 — Crochet Tracker Mode
+- [ ] Build `CrochetModeBar`, `RepeatChecklist`, and `ProgressControls`
+- [ ] Highlight current row/stitch in the 3D scene and editor
+- [ ] Autosave tracker state via `storageRepository.saveProgress()`
+
+### Phase 5 — Polish & Free-Tier Deployment
+- [ ] Replace placeholder PNG icons with final branded artwork
+- [ ] Offline, installability, and mobile Safari/Chrome QA pass
+- [ ] Configure deployment on Vercel or Cloudflare Pages ($0/month free tier)
+
+---
+
+## 4. Changelog
+
+### Added
+- Initial `PROJECT_PLAN.md` and `CONVENTIONS.md` (Phase 1 setup).
+- Phase 1 app scaffold: `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `.gitignore`, and valid placeholder PNG icons (`public/pwa-192x192.png`, `public/pwa-512x512.png`).
+- Dexie v1 database (`src/db/dexie.ts`), strict `StorageRepository` interface (`src/db/repository.ts`), `DexieStorageRepository` with atomic transactions and merge-by-ID JSON backup/import (`src/db/dexieRepository.ts`), and barrel export (`src/db/index.ts`).
+- `navigator.storage.persist()` helper (`src/utils/storagePersistence.ts`).
+- Light/dark MUI 9 craft theme (`src/theme.ts`, `src/context/ThemeModeContext.tsx`), `AppShell`, `BackupDialog`, `ProjectsPage` (Active/Trash tabs, search, create, rename, soft-delete with undo, restore, permanent delete), and stub `StudioPage` route (`/studio/:projectId`).
+
+### Altered
+- Adapted `PWA_PLAYBOOK.md` full-stack blueprint to local-first v1 (removed Spring Boot/PostgreSQL/JWT/Cloudinary from v1 phases; deferred to v2 backlog).
+- Pinned `vite@^6.4.6`, `@vitejs/plugin-react@^4.7.0`, and `vite-plugin-pwa@^1.3.0` for clean Node `v22.11.0` compatibility without Rolldown native binding issues.
+
+### Removed
+- None.
+
+---
+
+## 5. v2 Backlog (Deferred Out of v1)
+- **Cloud Sync Backend:** Spring Boot 3.x + Java 21 + PostgreSQL (Neon / Prisma Postgres free tier) implementing the existing `StorageRepository` interface with conflict resolution using `version`, `updatedAt`, and `deletedAt`.
+- **Accounts & Auth:** Optional user login (JWT / WebAuthn / PIN) and multi-device sync.
+- **Multi-Part Amigurumi Assembly:** UI for adding/renaming/reordering multiple `patterns` per project and positioning parts in 3D space.
+- **Yarn Stash & Gauge Calculator:** Track dye lots, hook sizes, and stitch gauge to estimate finished dimensions and yardage.
+- **PDF & Printable Chart Export:** Export clean stitch counts, diagrams, and written patterns as PDF.
+- **Project Media Storage:** Progress photos backed by Cloudinary free tier.
+- **Community Pattern Sharing:** Shareable read-only pattern links and import gallery.
