@@ -118,6 +118,7 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 ### Altered
 - Adapted `PWA_PLAYBOOK.md` full-stack blueprint to local-first v1 (removed Spring Boot/PostgreSQL/JWT/Cloudinary from v1 phases; deferred to v2 backlog).
 - Pinned `vite@^6.4.6`, `@vitejs/plugin-react@^4.7.0`, and `vite-plugin-pwa@^1.3.0` for clean Node `v22.11.0` compatibility without Rolldown native binding issues.
+- Fixed `src/engine/solver3d.ts` layout from parent-angle locking (which bunched symmetric templates and pinched the glove gusset) to a non-crossing circular layout with localized asymmetric center-shift and Cartesian chain-bridge interpolation; added symmetry and anti-pinch unit tests in `src/engine/__tests__/graphAndSolver.test.ts`.
 
 ### Removed
 - None.

@@ -62,6 +62,12 @@ describe('stitch graph builder & 3D spring solver', () => {
 
     expect(rowRadius(5)).toBeGreaterThan(rowRadius(0));
     expect(rowRadius(5)).toBeGreaterThan(rowRadius(9));
+
+    // Symmetry check: equator round should be smoothly circular (not lumpy/pinched)
+    const r5Radii = graph.nodes
+      .filter((n) => n.rowIndex === 4)
+      .map((n) => Math.hypot(solved.positions[n.id * 3], solved.positions[n.id * 3 + 2]));
+    expect(Math.max(...r5Radii) - Math.min(...r5Radii)).toBeLessThan(0.35);
   });
 
   it('builds a flat coaster with outward radial growth', () => {
@@ -88,6 +94,12 @@ describe('stitch graph builder & 3D spring solver', () => {
 
     expect(avgRadius(4)).toBeGreaterThan(avgRadius(2));
     expect(avgRadius(2)).toBeGreaterThan(avgRadius(0));
+
+    // Symmetry check: outer coaster round should be smoothly circular
+    const r5Radii = graph.nodes
+      .filter((n) => n.rowIndex === 4)
+      .map((n) => Math.hypot(solved.positions[n.id * 3], solved.positions[n.id * 3 + 2]));
+    expect(Math.max(...r5Radii) - Math.min(...r5Radii)).toBeLessThan(0.35);
   });
 
   it('preserves colors and vertical wall rise for a striped cup', () => {
@@ -226,5 +238,24 @@ describe('stitch graph builder & 3D spring solver', () => {
     const maxThumbR = Math.max(...thumbRadii);
     const avgPalmR = palmRadii.reduce((a, b) => a + b, 0) / palmRadii.length;
     expect(maxThumbR - avgPalmR).toBeGreaterThan(1.2);
+
+    // Anti-pinch spacing checks: no piled-up stitches on R15 gusset peak or R17 palm
+    const minAdjDistance = (rowNum: number) => {
+      const rNodes = graph.nodes.filter((n) => n.rowNumber === rowNum);
+      let minD = Infinity;
+      for (let i = 0; i < rNodes.length; i += 1) {
+        const a = rNodes[i].id * 3;
+        const b = rNodes[(i + 1) % rNodes.length].id * 3;
+        const d = Math.hypot(
+          solved.positions[a] - solved.positions[b],
+          solved.positions[a + 1] - solved.positions[b + 1],
+          solved.positions[a + 2] - solved.positions[b + 2]
+        );
+        if (d < minD) minD = d;
+      }
+      return minD;
+    };
+    expect(minAdjDistance(15)).toBeGreaterThan(0.5);
+    expect(minAdjDistance(17)).toBeGreaterThan(0.5);
   });
 });
