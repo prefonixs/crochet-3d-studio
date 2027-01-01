@@ -21,6 +21,7 @@ import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import CodeIcon from '@mui/icons-material/Code';
 import GridOnIcon from '@mui/icons-material/GridOn';
 import type { Terminology } from '../../db';
+import { FeatureHelpButton } from '../common/FeatureHelpButton';
 import {
   analyzePattern,
   cloneMotifGrid,
@@ -135,10 +136,19 @@ export function PatternBuilderDialog({
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" scroll="paper">
       <DialogTitle sx={{ pb: 1 }}>
-        Pattern Builder ({terminology})
-        <Typography variant="caption" color="text.secondary" component="div">
-          Zero-AI parametric generator — every pattern is math-checked live.
-        </Typography>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}
+        >
+          <Box>
+            Pattern Builder ({terminology})
+            <Typography variant="caption" color="text.secondary" component="div">
+              Zero-AI parametric generator — every pattern is math-checked live.
+            </Typography>
+          </Box>
+          <FeatureHelpButton guideId="builder" />
+        </Stack>
       </DialogTitle>
 
       <DialogContent dividers>

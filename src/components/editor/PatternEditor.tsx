@@ -26,6 +26,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import SyncIcon from '@mui/icons-material/Sync';
 import type { Terminology } from '../../db';
 import type { RowValidationSummary, ValidationResult } from '../../engine';
+import { FeatureHelpButton } from '../common/FeatureHelpButton';
 import { PatternBuilderDialog } from './PatternBuilderDialog';
 
 export type SaveStatus = 'saved' | 'saving' | 'unsaved';
@@ -273,6 +274,12 @@ export const PatternEditor = forwardRef<PatternEditorHandle, PatternEditorProps>
             >
               Builder
             </Button>
+
+            <FeatureHelpButton
+              guideId="shorthand"
+              keepEditorFocus
+              sx={{ minWidth: 32, minHeight: 32 }}
+            />
 
             <PatternBuilderDialog
               open={builderOpen}

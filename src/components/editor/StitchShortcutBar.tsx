@@ -11,6 +11,7 @@ import {
   spokenToCrochetShorthand,
   useVoiceDictation,
 } from '../../utils/voiceDictation';
+import { FeatureHelpButton } from '../common/FeatureHelpButton';
 
 interface StitchShortcutBarProps {
   terminology: Terminology;
@@ -112,28 +113,39 @@ export function StitchShortcutBar({
           sx={{ width: 'max-content', alignItems: 'center' }}
         >
           {voice.supported && (
-            <Tooltip
-              title={
-                voice.listening
-                  ? 'Stop voice dictation'
-                  : 'Dictate stitches (browser speech)'
-              }
-            >
-              <Button
-                size="small"
-                variant={voice.listening ? 'contained' : 'outlined'}
-                color={voice.listening ? 'error' : 'secondary'}
-                onMouseDown={keepFocus}
-                onClick={voice.toggleListening}
-                aria-label={
-                  voice.listening ? 'Stop voice dictation' : 'Start voice dictation'
+            <>
+              <Tooltip
+                title={
+                  voice.listening
+                    ? 'Stop voice dictation'
+                    : 'Dictate stitches (browser speech)'
                 }
-                aria-pressed={voice.listening}
-                sx={{ minWidth: 44, minHeight: 44, px: 1, flexShrink: 0 }}
               >
-                {voice.listening ? <MicOffIcon fontSize="small" /> : <MicIcon fontSize="small" />}
-              </Button>
-            </Tooltip>
+                <Button
+                  size="small"
+                  variant={voice.listening ? 'contained' : 'outlined'}
+                  color={voice.listening ? 'error' : 'secondary'}
+                  onMouseDown={keepFocus}
+                  onClick={voice.toggleListening}
+                  aria-label={
+                    voice.listening ? 'Stop voice dictation' : 'Start voice dictation'
+                  }
+                  aria-pressed={voice.listening}
+                  sx={{ minWidth: 44, minHeight: 44, px: 1, flexShrink: 0 }}
+                >
+                  {voice.listening ? (
+                    <MicOffIcon fontSize="small" />
+                  ) : (
+                    <MicIcon fontSize="small" />
+                  )}
+                </Button>
+              </Tooltip>
+              <FeatureHelpButton
+                guideId="voice"
+                keepEditorFocus
+                sx={{ minWidth: 36, minHeight: 44, flexShrink: 0 }}
+              />
+            </>
           )}
 
           <Button

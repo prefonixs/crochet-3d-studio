@@ -16,6 +16,7 @@ import {
   formatBytes,
   type StoragePersistenceStatus,
 } from '../../utils/storagePersistence';
+import { FeatureHelpButton } from './FeatureHelpButton';
 
 interface BackupDialogProps {
   open: boolean;
@@ -122,7 +123,16 @@ export function BackupDialog({
 
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="xs">
-      <DialogTitle>Backup & Restore</DialogTitle>
+      <DialogTitle>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <span>Backup & Restore</span>
+          <FeatureHelpButton guideId="backup" />
+        </Stack>
+      </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
           <Alert severity={storageStatus.persisted ? 'success' : 'warning'}>

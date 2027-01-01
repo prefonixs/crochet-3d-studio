@@ -58,9 +58,11 @@ crochet app/
     ├── utils/
     │   ├── storagePersistence.ts # navigator.storage.persist() + estimate() helper
     │   └── voiceDictation.ts     # Optional non-AI Web Speech API crochet dictation
+    ├── content/
+    │   └── featureGuides.ts     # Shared step-by-step guides & examples
     ├── engine/                   # Pure TS: parser, validator, graphBuilder, solver3d, trackerSteps, patternBuilder
     ├── components/
-    │   ├── common/              # AppShell, BackupDialog, InstallPrompt
+    │   ├── common/              # AppShell, BackupDialog, InstallPrompt, FeatureHelpButton
     │   ├── editor/              # PatternEditor, PatternBuilderDialog, StitchShortcutBar, ValidationBanner
     │   ├── viewer3d/            # CrochetScene, StitchInstances, CameraControls
     │   └── tracker/             # CrochetModeBar, RepeatChecklist, ProgressControls

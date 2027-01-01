@@ -9,6 +9,7 @@ import GrainIcon from '@mui/icons-material/Grain';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import ThreeSixtyIcon from '@mui/icons-material/ThreeSixty';
+import { FeatureHelpButton } from '../common/FeatureHelpButton';
 import type { ViewerDisplayMode } from './StitchInstances';
 
 interface CameraControlsProps {
@@ -117,6 +118,11 @@ export function CameraControls({
               <CenterFocusStrongIcon fontSize="small" />
             </IconButton>
           </Tooltip>
+
+          <FeatureHelpButton
+            guideId="viewer3d"
+            sx={{ minWidth: 40, minHeight: 40 }}
+          />
         </Stack>
       </Paper>
     </>

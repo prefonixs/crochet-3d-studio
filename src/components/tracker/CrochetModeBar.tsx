@@ -8,6 +8,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import EditIcon from '@mui/icons-material/Edit';
 import SyncIcon from '@mui/icons-material/Sync';
 import type { TrackerRow } from '../../engine';
+import { FeatureHelpButton } from '../common/FeatureHelpButton';
 import type { SaveStatus } from '../editor/PatternEditor';
 
 interface CrochetModeBarProps {
@@ -124,6 +125,10 @@ export function CrochetModeBar({
             }
             variant="outlined"
             sx={{ height: 22, fontSize: '0.68rem' }}
+          />
+          <FeatureHelpButton
+            guideId="tracker"
+            sx={{ minWidth: 30, minHeight: 30 }}
           />
         </Stack>
       </Stack>

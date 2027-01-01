@@ -121,11 +121,13 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - Phase 4 roadmap updates: added zero-AI Parametric Pattern Builder (Phase 5) and optional Text-to-Pattern AI Assistant (v2 backlog).
 - Phase 4 Crochet Tracker Mode: pure tracker step engine (`src/engine/trackerSteps.ts` + 4 Vitest unit tests in `src/engine/__tests__/trackerSteps.test.ts`), `CrochetModeBar`, `RepeatChecklist`, `ProgressControls`, green active-cursor-row & tracker-progress 3D highlighting (`StitchInstances.ts`, `CrochetScene.tsx`), active line gutter highlighting in `PatternEditor.tsx`, and debounced IndexedDB progress autosave wired in `StudioPage.tsx`.
 - Phase 5 Polish & Builder: zero-AI Parametric Pattern Builder (`src/engine/patternBuilder.ts`, `PatternBuilderDialog.tsx`, 3 Vitest tests in `src/engine/__tests__/patternBuilder.test.ts`) with 6 base shapes (Sphere, Coaster, Cup, Beanie, Cone, Fingerless Glove) and interactive `13×13` tapestry pixel-grid painter (Symbiote Spider, Heart, Star, Lightning presets); optional non-AI Web Speech API voice dictation (`src/utils/voiceDictation.ts`, 4 Vitest tests in `src/utils/__tests__/voiceDictation.test.ts`) integrated into `StitchShortcutBar.tsx`; final branded PNG icons (`pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`); `InstallPrompt.tsx` (`beforeinstallprompt` + iOS Safari Add to Home Screen dialog); and offline-ready/update toast in `App.tsx`.
+- Contextual UX Help: shared guide content (`src/content/featureGuides.ts`), reusable hover-tooltip + tap-dialog `FeatureHelpButton` wired onto 6 master features (Shorthand, Builder, Voice Dictation, Tracker, 3D Controls, Backups), and global `?` `QuickGuideButton` in `AppShell`.
 
 ### Altered
 - Adapted `PWA_PLAYBOOK.md` full-stack blueprint to local-first v1 (removed Spring Boot/PostgreSQL/JWT/Cloudinary from v1 phases; deferred to v2 backlog).
 - Pinned `vite@^6.4.6`, `@vitejs/plugin-react@^4.7.0`, and `vite-plugin-pwa@^1.3.0` for clean Node `v22.11.0` compatibility without Rolldown native binding issues.
 - Fixed `src/engine/solver3d.ts` layout from parent-angle locking (which bunched symmetric templates and pinched the glove gusset) to a non-crossing circular layout with localized asymmetric center-shift and Cartesian chain-bridge interpolation; added symmetry and anti-pinch unit tests in `src/engine/__tests__/graphAndSolver.test.ts`.
+- Revised `v2` cloud-backup architecture from a sleeping Spring Boot/Render backend + login to a no-login, backup-only PostgreSQL sync via Vercel Serverless Function + Neon Postgres (or Supabase Postgres + RLS) with scannable cross-device QR sync and optional zero-cloud URL-hash/QR transfer.
 
 ### Removed
 - None.
@@ -133,8 +135,12 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 ---
 
 ## 5. v2 Backlog (Deferred Out of v1)
-- **Cloud Sync Backend:** Spring Boot 3.x + Java 21 + PostgreSQL (Neon / Prisma Postgres free tier) implementing the existing `StorageRepository` interface with conflict resolution using `version`, `updatedAt`, and `deletedAt`.
-- **Accounts & Auth:** Optional user login (JWT / WebAuthn / PIN) and multi-device sync.
+- **PostgreSQL Cloud Backup & Cross-Device QR Sync (No Login, $0/month, No Separate Backend Server):**
+  - IndexedDB remains the instant, offline-first primary database; PostgreSQL serves strictly as a durable non-volatile backup & recovery store (protecting against browser storage eviction or corruption).
+  - Implemented via a single lightweight **Vercel Serverless Function (`api/sync.ts`) + Neon Postgres** right inside this repo (~200ms–1s wake-up, avoiding 5-minute Render/Spring Boot cold starts) — or alternatively **Supabase Postgres + RLS** with zero API code.
+  - **Zero-Login Anonymous Sync Key & QR Code:** Generates a random recovery code + scannable QR code (with optional client-side Web Crypto `AES-GCM` encryption). Scanning the QR code on another device pulls and merges the latest snapshot using our existing `version`, `updatedAt`, and `deletedAt` merge-by-ID rules.
+  - **Optional Zero-Cloud Quick Transfer:** Compressed URL-hash / QR transfer for instant single-project sharing between devices without touching the database.
+- **Optional Accounts & Auth (Low Priority):** Only needed later if multi-user community sharing is ever added.
 - **Multi-Part Amigurumi Assembly:** UI for adding/renaming/reordering multiple `patterns` per project and positioning parts in 3D space.
 - **Yarn Stash & Gauge Calculator:** Track dye lots, hook sizes, and stitch gauge to estimate finished dimensions and yardage.
 - **PDF & Printable Chart Export:** Export clean stitch counts, diagrams, and written patterns as PDF.
