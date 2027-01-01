@@ -39,8 +39,9 @@ crochet app/
 ├── vite.config.ts               # VitePWA manifest + Workbox precaching + manualChunks
 ├── vercel.json                  # SPA rewrite for /studio/:projectId deep links
 ├── public/
-│   ├── pwa-192x192.png          # Valid PNG icon (any)
-│   └── pwa-512x512.png          # Valid PNG icon (any & maskable)
+│   ├── pwa-192x192.png          # Branded PNG icon (any)
+│   ├── pwa-512x512.png          # Branded PNG icon (any)
+│   └── pwa-maskable-512x512.png # Branded maskable PNG icon (safe-zone padded)
 └── src/
     ├── vite-env.d.ts
     ├── main.tsx                 # App bootstrap + ThemeModeProvider + BrowserRouter
@@ -55,9 +56,14 @@ crochet app/
     │   ├── dexieRepository.ts   # Dexie implementation + merge-by-ID backup
     │   └── index.ts             # Public barrel exporting storageRepository & types
     ├── utils/
-    │   └── storagePersistence.ts # navigator.storage.persist() + estimate() helper
+    │   ├── storagePersistence.ts # navigator.storage.persist() + estimate() helper
+    │   └── voiceDictation.ts     # Optional non-AI Web Speech API crochet dictation
+    ├── engine/                   # Pure TS: parser, validator, graphBuilder, solver3d, trackerSteps, patternBuilder
     ├── components/
-    │   └── common/              # AppShell, BackupDialog (shared across pages)
+    │   ├── common/              # AppShell, BackupDialog, InstallPrompt
+    │   ├── editor/              # PatternEditor, PatternBuilderDialog, StitchShortcutBar, ValidationBanner
+    │   ├── viewer3d/            # CrochetScene, StitchInstances, CameraControls
+    │   └── tracker/             # CrochetModeBar, RepeatChecklist, ProgressControls
     └── pages/
         ├── ProjectsPage.tsx     # Active + Trash project list, CRUD, backup trigger
         └── StudioPage.tsx       # Stub in Phase 1; split-pane editor/3D/tracker in Phases 2–4

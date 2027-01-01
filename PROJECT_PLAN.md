@@ -93,12 +93,12 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - [x] Highlight active editor cursor row in green in the 3D viewer (complements red error highlight; subtle scale pop so it stays visible on dark yarn)
 - [x] Autosave tracker state via `storageRepository.saveProgress()`
 
-### Phase 5 — Polish & Free-Tier Deployment
-- [ ] Replace static Templates dropdown with zero-AI Parametric Pattern Builder (base shapes + size/cuff/gusset/stripe sliders + optional tapestry pixel-grid motif painter compiling to guaranteed-valid US/UK shorthand)
-- [ ] Add optional non-AI browser-native voice dictation (Web Speech API `SpeechRecognition`) button on `StitchShortcutBar` with deterministic crochet phrase-to-shorthand mapping (gracefully hidden on unsupported browsers)
-- [ ] Replace placeholder PNG icons with final branded artwork
-- [ ] Offline, installability, and mobile Safari/Chrome QA pass
-- [ ] Configure deployment on Vercel or Cloudflare Pages ($0/month free tier)
+### Phase 5 — Polish & Free-Tier Deployment (Complete)
+- [x] Replace static Templates dropdown with zero-AI Parametric Pattern Builder (base shapes + size/cuff/gusset/stripe sliders + optional tapestry pixel-grid motif painter compiling to guaranteed-valid US/UK shorthand)
+- [x] Add optional non-AI browser-native voice dictation (Web Speech API `SpeechRecognition`) button on `StitchShortcutBar` with deterministic crochet phrase-to-shorthand mapping (gracefully hidden on unsupported browsers)
+- [x] Replace placeholder PNG icons with final branded artwork
+- [x] Offline, installability, and mobile Safari/Chrome QA pass
+- [x] Configure deployment on Vercel or Cloudflare Pages ($0/month free tier)
 
 ---
 
@@ -120,6 +120,7 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - Roadmap additions: added green active-cursor-row 3D highlight (Phase 4) and optional non-AI browser-native voice dictation via Web Speech API `SpeechRecognition` (Phase 5) to the phased checklist.
 - Phase 4 roadmap updates: added zero-AI Parametric Pattern Builder (Phase 5) and optional Text-to-Pattern AI Assistant (v2 backlog).
 - Phase 4 Crochet Tracker Mode: pure tracker step engine (`src/engine/trackerSteps.ts` + 4 Vitest unit tests in `src/engine/__tests__/trackerSteps.test.ts`), `CrochetModeBar`, `RepeatChecklist`, `ProgressControls`, green active-cursor-row & tracker-progress 3D highlighting (`StitchInstances.ts`, `CrochetScene.tsx`), active line gutter highlighting in `PatternEditor.tsx`, and debounced IndexedDB progress autosave wired in `StudioPage.tsx`.
+- Phase 5 Polish & Builder: zero-AI Parametric Pattern Builder (`src/engine/patternBuilder.ts`, `PatternBuilderDialog.tsx`, 3 Vitest tests in `src/engine/__tests__/patternBuilder.test.ts`) with 6 base shapes (Sphere, Coaster, Cup, Beanie, Cone, Fingerless Glove) and interactive `13×13` tapestry pixel-grid painter (Symbiote Spider, Heart, Star, Lightning presets); optional non-AI Web Speech API voice dictation (`src/utils/voiceDictation.ts`, 4 Vitest tests in `src/utils/__tests__/voiceDictation.test.ts`) integrated into `StitchShortcutBar.tsx`; final branded PNG icons (`pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`); `InstallPrompt.tsx` (`beforeinstallprompt` + iOS Safari Add to Home Screen dialog); and offline-ready/update toast in `App.tsx`.
 
 ### Altered
 - Adapted `PWA_PLAYBOOK.md` full-stack blueprint to local-first v1 (removed Spring Boot/PostgreSQL/JWT/Cloudinary from v1 phases; deferred to v2 backlog).

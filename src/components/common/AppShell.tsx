@@ -16,6 +16,7 @@ import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import type { StoragePersistenceStatus } from '../../utils/storagePersistence';
+import { InstallAppButton } from './InstallPrompt';
 
 interface AppShellProps {
   children: ReactNode;
@@ -96,6 +97,8 @@ export function AppShell({ children, storageStatus, onOpenBackup }: AppShellProp
               </Stack>
             </Box>
           </RouterLink>
+
+          <InstallAppButton />
 
           <Tooltip title={persistenceLabel}>
             <IconButton

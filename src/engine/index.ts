@@ -14,6 +14,23 @@ export function analyzePattern(
 
 export { buildStitchGraph, getStitchHeight } from './graphBuilder';
 export { parsePattern } from './parser';
+export {
+  cloneMotifGrid,
+  compileTapestryRowRuns,
+  createDefaultBuilderConfig,
+  generateParametricPattern,
+  MOTIF_HEIGHT,
+  MOTIF_PRESETS,
+  MOTIF_WIDTH,
+} from './patternBuilder';
+export type {
+  BuilderShape,
+  BuilderStitch,
+  MotifPresetId,
+  PatternBuilderConfig,
+  StripeMode,
+  TapestryGrid,
+} from './patternBuilder';
 export { solveStitchGraph } from './solver3d';
 export {
   buildTrackerRows,

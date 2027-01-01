@@ -300,10 +300,14 @@ export function StudioPage() {
     }
   };
 
-  const handleApplyTemplate = (templateText: string) => {
+  const handleApplyTemplate = (
+    templateText: string,
+    palette?: Record<string, string>
+  ) => {
     setSourceText(templateText);
-    const nextPalette =
-      templateText.includes('[B]') && !('B' in yarnPalette)
+    const nextPalette = palette
+      ? { ...yarnPalette, ...palette }
+      : templateText.includes('[B]') && !('B' in yarnPalette)
         ? { ...yarnPalette, B: '#4E7A66' }
         : yarnPalette;
     if (nextPalette !== yarnPalette) {

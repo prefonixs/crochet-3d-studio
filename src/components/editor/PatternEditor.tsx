@@ -14,8 +14,6 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -28,6 +26,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import SyncIcon from '@mui/icons-material/Sync';
 import type { Terminology } from '../../db';
 import type { RowValidationSummary, ValidationResult } from '../../engine';
+import { PatternBuilderDialog } from './PatternBuilderDialog';
 
 export type SaveStatus = 'saved' | 'saving' | 'unsaved';
 
@@ -47,7 +46,7 @@ interface PatternEditorProps {
   onAddPaletteColor: (key: string, hex: string) => void;
   validation: ValidationResult;
   saveStatus: SaveStatus;
-  onApplyTemplate: (templateText: string) => void;
+  onApplyTemplate: (templateText: string, palette?: Record<string, string>) => void;
   activeLine?: number | null;
   onActiveLineChange?: (lineNumber: number) => void;
 }
@@ -64,151 +63,6 @@ const PRESET_SWATCHES = [
   '#E07A5F',
   '#3D405B',
 ];
-
-const TEMPLATES: Record<'US' | 'UK', { name: string; text: string }[]> = {
-  US: [
-    {
-      name: 'Amigurumi Sphere',
-      text: [
-        'R1: mr 6 sc (6)',
-        'R2: 6 inc (12)',
-        'R3: (sc, inc) x6 (18)',
-        'R4: (2 sc, inc) x6 (24)',
-        'R5-R7: 24 sc (24)',
-        'R8: (2 sc, dec) x6 (18)',
-        'R9: (sc, dec) x6 (12)',
-        'R10: 6 dec (6)',
-      ].join('\n'),
-    },
-    {
-      name: 'Flat Coaster',
-      text: [
-        'R1: mr 6 sc (6)',
-        'R2: 6 inc (12)',
-        'R3: (sc, inc) x6 (18)',
-        'R4: (2 sc, inc) x6 (24)',
-        'R5: (3 sc, inc) x6 (30)',
-        'R6: (4 sc, inc) x6 (36)',
-      ].join('\n'),
-    },
-    {
-      name: 'Striped Cup',
-      text: [
-        'R1: mr 6 sc (6)',
-        'R2: 6 inc (12)',
-        'R3: (sc, inc) x6 (18)',
-        'R4 (BLO): 18 sc (18)',
-        'R5-R6: [B] 18 sc (18)',
-        'R7-R8: [A] 18 sc (18)',
-      ].join('\n'),
-    },
-    {
-      name: 'Fingerless Glove',
-      text: [
-        '# US Fingerless Glove (Thumb Gusset + Open Thumbhole)',
-        '@color B #4E7A66',
-        '@color C #D9C8AE',
-        '',
-        '# Ribbed Wrist Cuff',
-        'R1: ch 24, sl st to join (24)',
-        'R2-R5 (BLO): 24 sc (24)',
-        '',
-        '# Cuff Accent Stripes',
-        'R6: [B] 24 hdc (24)',
-        'R7: [C] 24 sc (24)',
-        'R8-R9: [A] 24 sc (24)',
-        '',
-        '# One-Sided Thumb Gusset',
-        'R10: inc, sc, inc, 21 sc (26)',
-        'R11: inc, 3 sc, inc, 21 sc (28)',
-        'R12: inc, 5 sc, inc, 21 sc (30)',
-        'R13: inc, 7 sc, inc, 21 sc (32)',
-        'R14: inc, 9 sc, inc, 21 sc (34)',
-        'R15: inc, 11 sc, inc, 21 sc (36)',
-        '',
-        '# Open Thumbhole (ch 4 over sk 14)',
-        'R16: 2 sc, ch 4, sk 14, 20 sc (26)',
-        '',
-        '# Upper Palm & Trim',
-        'R17-R20: 26 sc (26)',
-        'R21: [B] 26 hdc (26)',
-        'R22 (BLO): [A] 26 sc (26)',
-        'R23: 26 sl st (26)',
-      ].join('\n'),
-    },
-  ],
-  UK: [
-    {
-      name: 'Amigurumi Sphere (UK)',
-      text: [
-        'R1: mr 6 dc (6)',
-        'R2: 6 inc (12)',
-        'R3: (dc, inc) x6 (18)',
-        'R4: (2 dc, inc) x6 (24)',
-        'R5-R7: 24 dc (24)',
-        'R8: (2 dc, dec) x6 (18)',
-        'R9: (dc, dec) x6 (12)',
-        'R10: 6 dec (6)',
-      ].join('\n'),
-    },
-    {
-      name: 'Flat Coaster (UK)',
-      text: [
-        'R1: mr 6 dc (6)',
-        'R2: 6 inc (12)',
-        'R3: (dc, inc) x6 (18)',
-        'R4: (2 dc, inc) x6 (24)',
-        'R5: (3 dc, inc) x6 (30)',
-        'R6: (4 dc, inc) x6 (36)',
-      ].join('\n'),
-    },
-    {
-      name: 'Striped Cup (UK)',
-      text: [
-        'R1: mr 6 dc (6)',
-        'R2: 6 inc (12)',
-        'R3: (dc, inc) x6 (18)',
-        'R4 (BLO): 18 dc (18)',
-        'R5-R6: [B] 18 dc (18)',
-        'R7-R8: [A] 18 dc (18)',
-      ].join('\n'),
-    },
-    {
-      name: 'Fingerless Glove (UK)',
-      text: [
-        '# UK Fingerless Glove (Thumb Gusset + Open Thumbhole)',
-        '@color B #4E7A66',
-        '@color C #D9C8AE',
-        '',
-        '# Ribbed Wrist Cuff',
-        'R1: ch 24, sl st to join (24)',
-        'R2-R5 (BLO): 24 dc (24)',
-        '',
-        '# Cuff Accent Stripes',
-        'R6: [B] 24 htr (24)',
-        'R7: [C] 24 dc (24)',
-        'R8-R9: [A] 24 dc (24)',
-        '',
-        '# One-Sided Thumb Gusset',
-        'R10: inc, dc, inc, 21 dc (26)',
-        'R11: inc, 3 dc, inc, 21 dc (28)',
-        'R12: inc, 5 dc, inc, 21 dc (30)',
-        'R13: inc, 7 dc, inc, 21 dc (32)',
-        'R14: inc, 9 dc, inc, 21 dc (34)',
-        'R15: inc, 11 dc, inc, 21 dc (36)',
-        '',
-        '# Open Thumbhole (ch 4 over sk 14)',
-        'R16: 2 dc, ch 4, sk 14, 20 dc (26)',
-        '',
-        '# Upper Palm & Trim',
-        'R17-R20: 26 dc (26)',
-        'R21: [B] 26 htr (26)',
-        'R22 (BLO): [A] 26 dc (26)',
-        'R23: 26 sl st (26)',
-      ].join('\n'),
-    },
-  ],
-};
 
 function getNextPaletteKey(palette: Record<string, string>): string {
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -239,7 +93,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, PatternEditorProps>
     const gutterRef = useRef<HTMLDivElement | null>(null);
     const statusGutterRef = useRef<HTMLDivElement | null>(null);
 
-    const [templateAnchor, setTemplateAnchor] = useState<HTMLElement | null>(null);
+    const [builderOpen, setBuilderOpen] = useState(false);
     const [colorDialogOpen, setColorDialogOpen] = useState(false);
     const [newColorKey, setNewColorKey] = useState('');
     const [newColorHex, setNewColorHex] = useState(PRESET_SWATCHES[1]);
@@ -414,29 +268,19 @@ export const PatternEditor = forwardRef<PatternEditorHandle, PatternEditorProps>
               size="small"
               variant="outlined"
               startIcon={<AutoAwesomeIcon fontSize="small" />}
-              onClick={(e) => setTemplateAnchor(e.currentTarget)}
+              onClick={() => setBuilderOpen(true)}
               sx={{ minHeight: 32, py: 0.25, px: 1.25, whiteSpace: 'nowrap' }}
             >
-              Templates
+              Builder
             </Button>
 
-            <Menu
-              anchorEl={templateAnchor}
-              open={Boolean(templateAnchor)}
-              onClose={() => setTemplateAnchor(null)}
-            >
-              {TEMPLATES[terminology].map((tpl) => (
-                <MenuItem
-                  key={tpl.name}
-                  onClick={() => {
-                    onApplyTemplate(tpl.text);
-                    setTemplateAnchor(null);
-                  }}
-                >
-                  {tpl.name}
-                </MenuItem>
-              ))}
-            </Menu>
+            <PatternBuilderDialog
+              open={builderOpen}
+              onClose={() => setBuilderOpen(false)}
+              terminology={terminology}
+              defaultColor={yarnPalette.A ?? '#B85D43'}
+              onApply={(text, palette) => onApplyTemplate(text, palette)}
+            />
           </Stack>
 
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
