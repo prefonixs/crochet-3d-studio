@@ -1,0 +1,104 @@
+import type { Terminology } from '../db/types';
+
+export type BaseStitch = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr';
+
+export type CanonicalStitch =
+  | BaseStitch
+  | 'sl_st'
+  | 'ch'
+  | 'inc'
+  | 'inc3'
+  | 'dec'
+  | 'dec3';
+
+export type LoopMode = 'both' | 'blo' | 'flo';
+
+export interface StitchNodeAst {
+  type: 'stitch';
+  raw: string;
+  stitch: CanonicalStitch;
+  baseStitch?: BaseStitch;
+  count: number;
+  consumesPerUnit: number;
+  producesPerUnit: number;
+  loop: LoopMode;
+  colorKey: string;
+}
+
+export interface RepeatNodeAst {
+  type: 'repeat';
+  items: PatternInstructionAst[];
+  times: number;
+  colorKey?: string;
+}
+
+export interface ColorChangeAst {
+  type: 'color';
+  colorKey: string;
+}
+
+export type PatternInstructionAst = StitchNodeAst | RepeatNodeAst | ColorChangeAst;
+
+export interface PatternRowAst {
+  lineNumber: number;
+  rawLine: string;
+  label: string;
+  rowStart: number;
+  rowEnd: number;
+  isMagicRing: boolean;
+  isFoundation: boolean;
+  joined: boolean;
+  turned: boolean;
+  loopDefault: LoopMode;
+  instructions: PatternInstructionAst[];
+  declaredCount?: number;
+  consumed: number;
+  produced: number;
+  colorsUsed: string[];
+}
+
+export type DiagnosticSeverity = 'error' | 'warning' | 'info';
+
+export interface ValidationDiagnostic {
+  severity: DiagnosticSeverity;
+  code: string;
+  lineNumber: number;
+  rowLabel?: string;
+  column?: number;
+  message: string;
+}
+
+export interface RowValidationSummary {
+  lineNumber: number;
+  label: string;
+  rowStart: number;
+  rowEnd: number;
+  consumed: number;
+  produced: number;
+  expectedConsumed: number | null;
+  declaredCount?: number;
+  status: 'ok' | 'warning' | 'error';
+  colorsUsed: string[];
+}
+
+export interface ParsedPattern {
+  terminology: Terminology;
+  rows: PatternRowAst[];
+  parseDiagnostics: ValidationDiagnostic[];
+  paletteDeclarations: Record<string, string>;
+}
+
+export interface PatternTotals {
+  rows: number;
+  stitches: number;
+  maxRowStitches: number;
+  colorsUsed: string[];
+}
+
+export interface ValidationResult {
+  status: 'empty' | 'valid' | 'warnings' | 'invalid';
+  isValid: boolean;
+  diagnostics: ValidationDiagnostic[];
+  rowSummaries: RowValidationSummary[];
+  totals: PatternTotals;
+}

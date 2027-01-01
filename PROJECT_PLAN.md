@@ -74,12 +74,12 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - [x] Add stub `StudioPage` route (`/studio/:projectId`) for Phase 2+
 - [x] Verify `npm run build` passes with zero TypeScript/Vite errors and PWA artifacts exist in `dist/`
 
-### Phase 2 — Pattern Parser, Validator & Mobile Editor UI
-- [ ] Build `src/engine/parser.ts` (tokenizer + AST parser supporting US & UK terms, repeats, color changes)
-- [ ] Build `src/engine/validator.ts` (stitch-count & consumed-vs-produced checker)
-- [ ] Build split-pane mobile `StudioPage` layout (top 50–55% 3D viewport placeholder, bottom collapsible sheet)
-- [ ] Build `PatternEditor`, `StitchShortcutBar` (`R`, `sc`, `inc`, `dec`, `hdc`, `dc`, `tr`, `ch`, `sl st`, `mr`, `( ) x`), and `ValidationBanner`
-- [ ] Persist pattern edits through `storageRepository.savePattern()`
+### Phase 2 — Pattern Parser, Validator & Mobile Editor UI (Complete)
+- [x] Build `src/engine/parser.ts` (tokenizer + AST parser supporting US & UK terms, repeats, color changes)
+- [x] Build `src/engine/validator.ts` (stitch-count & consumed-vs-produced checker)
+- [x] Build split-pane mobile `StudioPage` layout (top 50–55% 3D viewport placeholder, bottom collapsible sheet)
+- [x] Build `PatternEditor`, `StitchShortcutBar` (`R`, `sc`, `inc`, `dec`, `hdc`, `dc`, `tr`, `ch`, `sl st`, `mr`, `( ) x`), and `ValidationBanner`
+- [x] Persist pattern edits through `storageRepository.savePattern()`
 
 ### Phase 3 — Stitch Graph & Lightweight 3D Preview
 - [ ] Build `src/engine/graphBuilder.ts` (AST rows/rounds → connected `StitchNode` graph)
@@ -107,6 +107,9 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - Dexie v1 database (`src/db/dexie.ts`), strict `StorageRepository` interface (`src/db/repository.ts`), `DexieStorageRepository` with atomic transactions and merge-by-ID JSON backup/import (`src/db/dexieRepository.ts`), and barrel export (`src/db/index.ts`).
 - `navigator.storage.persist()` helper (`src/utils/storagePersistence.ts`).
 - Light/dark MUI 9 craft theme (`src/theme.ts`, `src/context/ThemeModeContext.tsx`), `AppShell`, `BackupDialog`, `ProjectsPage` (Active/Trash tabs, search, create, rename, soft-delete with undo, restore, permanent delete), and stub `StudioPage` route (`/studio/:projectId`).
+- Public GitHub repository created and pushed Phase 1: `https://github.com/prefonixs/crochet-3d-studio`.
+- Phase 2 engine: pure TypeScript crochet shorthand AST parser (`src/engine/parser.ts`), real-time stitch-count validator (`src/engine/validator.ts`), types/barrel (`src/engine/types.ts`, `src/engine/index.ts`), and 7 Vitest unit tests (`src/engine/__tests__/engine.test.ts`).
+- Phase 2 Studio UI: full-bleed studio layout in `AppShell`, split-pane mobile `StudioPage` with collapsible sheet and live 2D SVG round-profile silhouette preview (Phase 3 3D mesh slot), `PatternEditor` with line/stitch-count gutters, US/UK toggle, templates menu, yarn palette manager, debounced autosave via `storageRepository`, `ValidationBanner` with click-to-jump-to-line diagnostics, and `StitchShortcutBar` pinned with safe-area padding.
 
 ### Altered
 - Adapted `PWA_PLAYBOOK.md` full-stack blueprint to local-first v1 (removed Spring Boot/PostgreSQL/JWT/Cloudinary from v1 phases; deferred to v2 backlog).

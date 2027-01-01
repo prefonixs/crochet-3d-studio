@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
@@ -25,6 +25,8 @@ interface AppShellProps {
 
 export function AppShell({ children, storageStatus, onOpenBackup }: AppShellProps) {
   const { mode, toggleMode } = useThemeMode();
+  const location = useLocation();
+  const isStudioRoute = location.pathname.startsWith('/studio');
 
   const persistenceLabel = !storageStatus.supported
     ? 'Local storage persistence API unavailable — export backups regularly'
@@ -35,10 +37,12 @@ export function AppShell({ children, storageStatus, onOpenBackup }: AppShellProp
   return (
     <Box
       sx={{
-        minHeight: '100dvh',
+        minHeight: isStudioRoute ? undefined : '100dvh',
+        height: isStudioRoute ? '100dvh' : undefined,
         display: 'flex',
         flexDirection: 'column',
         bgcolor: 'background.default',
+        overflow: isStudioRoute ? 'hidden' : undefined,
       }}
     >
       <AppBar
@@ -121,18 +125,33 @@ export function AppShell({ children, storageStatus, onOpenBackup }: AppShellProp
         </Toolbar>
       </AppBar>
 
-      <Container
-        component="main"
-        maxWidth="lg"
-        sx={{
-          flexGrow: 1,
-          py: { xs: 2, sm: 3 },
-          px: { xs: 2, sm: 3 },
-          pb: 'calc(24px + env(safe-area-inset-bottom))',
-        }}
-      >
-        {children}
-      </Container>
+      {isStudioRoute ? (
+        <Box
+          component="main"
+          sx={{
+            flexGrow: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
+          {children}
+        </Box>
+      ) : (
+        <Container
+          component="main"
+          maxWidth="lg"
+          sx={{
+            flexGrow: 1,
+            py: { xs: 2, sm: 3 },
+            px: { xs: 2, sm: 3 },
+            pb: 'calc(24px + env(safe-area-inset-bottom))',
+          }}
+        >
+          {children}
+        </Container>
+      )}
     </Box>
   );
 }
