@@ -47,60 +47,185 @@ export function solveStitchGraph(
 
   // Step A: Kinematic initial 3D layout
   if (graph.isInTheRound) {
-    let prevRadius = 0.45;
-    let y = 0;
-
     for (let r = 0; r < rows.length; r += 1) {
       const rowNodes = rows[r];
       const n = rowNodes.length;
       if (n === 0) continue;
 
-      let heightSum = 0;
-      let bloCount = 0;
-      for (const node of rowNodes) {
-        heightSum += node.height;
-        if (node.loop === 'blo' || node.loop === 'flo') bloCount += 1;
-      }
-      const avgHeight = heightSum / n;
-      const isSharpTurn = bloCount > n * 0.5;
-
-      let radius: number;
-      let ruffleAmp = 0;
-
       if (r === 0) {
-        radius = Math.max(0.45, (n / (2 * Math.PI)) * 0.72);
-        y = 0;
-      } else {
-        const targetRadius = Math.max(0.45, n / (2 * Math.PI));
-        const deltaR = targetRadius - prevRadius;
+        const radius = Math.max(0.45, (n / (2 * Math.PI)) * 0.72);
+        for (let k = 0; k < n; k += 1) {
+          const node = rowNodes[k];
+          const theta = (k / n) * Math.PI * 2;
+          const idx = node.id * 3;
+          positions[idx] = radius * Math.cos(theta);
+          positions[idx + 1] = 0;
+          positions[idx + 2] = radius * Math.sin(theta);
+        }
+        continue;
+      }
 
-        if (isSharpTurn && Math.abs(deltaR) < 0.25) {
-          radius = targetRadius;
-          y += avgHeight;
-        } else if (Math.abs(deltaR) < avgHeight) {
-          radius = targetRadius;
-          const dy = Math.sqrt(Math.max(0.04, avgHeight * avgHeight - deltaR * deltaR));
-          y += dy;
-        } else {
-          // Extreme increase/decrease → ruffle gently without collapsing
-          const maxDeltaR = avgHeight * 0.92;
-          radius = Math.max(0.42, prevRadius + Math.sign(deltaR) * maxDeltaR);
-          y += avgHeight * 0.35;
-          ruffleAmp = 0.14;
+      // Count children per parent node for sibling angular spread & local push
+      const childCountByParent = new Map<number, number>();
+      for (let k = 0; k < n; k += 1) {
+        for (const pid of rowNodes[k].parentIds) {
+          childCountByParent.set(pid, (childCountByParent.get(pid) ?? 0) + 1);
         }
       }
 
-      const phaseOffset = r % 2 === 1 ? Math.PI / Math.max(1, n) : 0;
+      const rawPush = new Float32Array(n);
+      const isAnchored = new Uint8Array(n);
+      const parentR = new Float32Array(n);
+      const parentY = new Float32Array(n);
+      const targetAngle = new Float32Array(n);
+      const siblingSeenByParent = new Map<number, number>();
+
       for (let k = 0; k < n; k += 1) {
         const node = rowNodes[k];
-        const theta = (k / n) * Math.PI * 2 + phaseOffset;
-        const idx = node.id * 3;
-        positions[idx] = radius * Math.cos(theta);
-        positions[idx + 1] = y + (ruffleAmp > 0 ? ruffleAmp * Math.sin(k * 0.8) : 0);
-        positions[idx + 2] = radius * Math.sin(theta);
+        if (node.parentIds.length === 0) continue;
+
+        isAnchored[k] = 1;
+        let apx = 0;
+        let apy = 0;
+        let apz = 0;
+        let maxParentChildren = 1;
+
+        for (const pid of node.parentIds) {
+          const p3 = pid * 3;
+          apx += positions[p3];
+          apy += positions[p3 + 1];
+          apz += positions[p3 + 2];
+          const cc = childCountByParent.get(pid) ?? 1;
+          if (cc > maxParentChildren) maxParentChildren = cc;
+        }
+
+        const pCount = node.parentIds.length;
+        apx /= pCount;
+        apy /= pCount;
+        apz /= pCount;
+
+        const rParent = Math.max(0.42, Math.hypot(apx, apz));
+        let angle = Math.atan2(apz, apx);
+
+        // Spread multiple children sharing one parent slightly along the arc
+        if (pCount === 1 && maxParentChildren > 1) {
+          const pid = node.parentIds[0];
+          const sibIdx = siblingSeenByParent.get(pid) ?? 0;
+          siblingSeenByParent.set(pid, sibIdx + 1);
+          angle += ((sibIdx - (maxParentChildren - 1) / 2) * 0.75) / rParent;
+        }
+
+        parentR[k] = rParent;
+        parentY[k] = apy;
+        targetAngle[k] = angle;
+
+        if (node.stitch === 'inc' || maxParentChildren === 2) {
+          rawPush[k] = 0.62;
+        } else if (node.stitch === 'inc3' || maxParentChildren >= 3) {
+          rawPush[k] = 1.05;
+        } else if (node.stitch === 'dec' || pCount === 2) {
+          rawPush[k] = -0.55;
+        } else if (node.stitch === 'dec3' || pCount >= 3) {
+          rawPush[k] = -0.95;
+        } else {
+          rawPush[k] = 0;
+        }
       }
 
-      prevRadius = radius;
+      // Smooth rawPush locally across anchored neighbors so gussets bulge smoothly
+      let smoothPush = new Float32Array(rawPush);
+      const nextSmooth = new Float32Array(n);
+      for (let pass = 0; pass < 2; pass += 1) {
+        for (let k = 0; k < n; k += 1) {
+          if (!isAnchored[k]) {
+            nextSmooth[k] = 0;
+            continue;
+          }
+          const prevIdx = (k - 1 + n) % n;
+          const nextIdx = (k + 1) % n;
+          let sum = smoothPush[k] * 0.5;
+          let w = 0.5;
+          if (isAnchored[prevIdx]) {
+            sum += smoothPush[prevIdx] * 0.25;
+            w += 0.25;
+          }
+          if (isAnchored[nextIdx]) {
+            sum += smoothPush[nextIdx] * 0.25;
+            w += 0.25;
+          }
+          nextSmooth[k] = sum / w;
+        }
+        smoothPush.set(nextSmooth);
+      }
+
+      // Place anchored nodes relative to their parents
+      for (let k = 0; k < n; k += 1) {
+        if (!isAnchored[k]) continue;
+        const node = rowNodes[k];
+        const push = smoothPush[k] * 1.15;
+        const nextR = Math.max(0.42, parentR[k] + push);
+        const dr = nextR - parentR[k];
+        const isSharpTurn = node.loop === 'blo' || node.loop === 'flo';
+
+        let dy: number;
+        if (isSharpTurn && Math.abs(dr) < 0.2) {
+          dy = node.height;
+        } else {
+          const clampedDr = clamp(dr, -0.85 * node.height, 0.85 * node.height);
+          dy = Math.sqrt(Math.max(0.18, node.height * node.height - clampedDr * clampedDr));
+        }
+
+        const idx = node.id * 3;
+        positions[idx] = nextR * Math.cos(targetAngle[k]);
+        positions[idx + 1] = parentY[k] + dy;
+        positions[idx + 2] = nextR * Math.sin(targetAngle[k]);
+      }
+
+      // Place unanchored chain-bridge nodes (e.g. `ch 4` bridging over `sk 14`)
+      for (let k = 0; k < n; k += 1) {
+        if (isAnchored[k]) continue;
+        // Find nearest anchored neighbors left and right around the ring
+        let leftStep = 1;
+        while (leftStep < n && !isAnchored[(k - leftStep + n) % n]) leftStep += 1;
+        let rightStep = 1;
+        while (rightStep < n && !isAnchored[(k + rightStep) % n]) rightStep += 1;
+
+        const leftIdx = (k - leftStep + n) % n;
+        const rightIdx = (k + rightStep) % n;
+
+        const node = rowNodes[k];
+        const idx = node.id * 3;
+
+        if (!isAnchored[leftIdx] || !isAnchored[rightIdx]) {
+          // Entire row is unanchored fallback
+          const radius = Math.max(0.45, n / (2 * Math.PI));
+          const theta = (k / n) * Math.PI * 2;
+          positions[idx] = radius * Math.cos(theta);
+          positions[idx + 1] = r * node.height;
+          positions[idx + 2] = radius * Math.sin(theta);
+          continue;
+        }
+
+        const t = leftStep / (leftStep + rightStep);
+        const l3 = rowNodes[leftIdx].id * 3;
+        const r3 = rowNodes[rightIdx].id * 3;
+
+        let x = positions[l3] * (1 - t) + positions[r3] * t;
+        const y = positions[l3 + 1] * (1 - t) + positions[r3 + 1] * t;
+        let z = positions[l3 + 2] * (1 - t) + positions[r3 + 2] * t;
+
+        // Gentle outward arch over the open thumbhole
+        const rLen = Math.hypot(x, z);
+        if (rLen > 1e-4) {
+          const arch = 0.12 * Math.sin(Math.PI * t);
+          x += (x / rLen) * arch;
+          z += (z / rLen) * arch;
+        }
+
+        positions[idx] = x;
+        positions[idx + 1] = y;
+        positions[idx + 2] = z;
+      }
     }
   } else {
     let y = 0;
@@ -132,7 +257,7 @@ export function solveStitchGraph(
   }
 
   // Step B: Fast Float32Array damped spring relaxation
-  const defaultIterations = count <= 1200 ? 55 : count <= 2500 ? 35 : 22;
+  const defaultIterations = count <= 1000 ? 75 : count <= 2000 ? 50 : 28;
   const iterations = Math.max(0, options?.iterations ?? defaultIterations);
 
   if (iterations > 0 && graph.edges.length > 0) {

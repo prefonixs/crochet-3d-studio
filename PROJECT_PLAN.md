@@ -113,6 +113,7 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - Phase 3 3D engine: stitch-graph builder (`src/engine/graphBuilder.ts`), damped `Float32Array` spring-relaxation 3D solver with orthonormal stitch frames (`src/engine/solver3d.ts`), and 6 Vitest unit tests (`src/engine/__tests__/graphAndSolver.test.ts`).
 - Phase 3 3D viewer: lazy-loaded vanilla Three.js `InstancedMesh` viewer (`src/components/viewer3d/StitchInstances.ts`, `CameraControls.tsx`, `CrochetScene.tsx`) with `Yarn` / `Both` / `Graph` modes, auto-rotate, reset camera, touch `OrbitControls`, `ResizeObserver`, and warm 3-point lighting wired into `StudioPage`.
 - Deployment & bundling: `vercel.json` SPA rewrite for `/studio/:projectId` deep links and `manualChunks` (`three-vendor`, `mui-vendor`, `react-vendor`) in `vite.config.ts`.
+- Skip (`sk`) & asymmetric thumb-gusset extrusion: added `sk`/`skip` stitch support (`parser.ts`, `graphBuilder.ts`, `StitchShortcutBar.tsx`) leaving true open thumbholes/eyelets for inline `ch N, sk M` bridges, upgraded `solver3d.ts` with parent-anchored asymmetric radial extrusion and Cartesian chain-bridge interpolation, added built-in **Fingerless Glove** (US/UK) templates in `PatternEditor.tsx`, and added unit tests in `engine.test.ts` and `graphAndSolver.test.ts`.
 
 ### Altered
 - Adapted `PWA_PLAYBOOK.md` full-stack blueprint to local-first v1 (removed Spring Boot/PostgreSQL/JWT/Cloudinary from v1 phases; deferred to v2 backlog).

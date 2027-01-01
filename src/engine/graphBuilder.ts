@@ -12,6 +12,7 @@ import type {
 const STITCH_HEIGHTS: Record<CanonicalStitch, number> = {
   sl_st: 0.55,
   ch: 0.75,
+  sk: 0,
   sc: 1.0,
   hdc: 1.45,
   dc: 2.0,
@@ -136,14 +137,12 @@ export function buildStitchGraph(parsed: ParsedPattern): StitchGraph {
               }
             }
             parentCursor += consumeCount;
-          } else {
-            // Chains/zero-consume stitches anchor near the current cursor position
-            const pid = pickParentId(Math.max(0, parentCursor - 1));
-            if (pid !== null) opParentIds.push(pid);
           }
+          // Inline zero-consume stitches (e.g. `ch 4` bridging over `sk 14`) stay
+          // unanchored so no vertical/bend edges cross the open thumbhole/eyelet.
         }
 
-        const produceCount = Math.max(1, op.produces);
+        const produceCount = Math.max(0, op.produces);
         for (let p = 0; p < produceCount; p += 1) {
           const id = nodes.length;
           const node: StitchNode = {

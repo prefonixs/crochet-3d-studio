@@ -11,8 +11,8 @@ interface StitchShortcutBarProps {
   onInsertNextRow: () => void;
 }
 
-const US_BUTTONS = ['sc', 'inc', 'dec', 'hdc', 'dc', 'tr', 'ch', 'sl st', 'mr'];
-const UK_BUTTONS = ['dc', 'inc', 'dec', 'htr', 'tr', 'dtr', 'ch', 'sl st', 'mr'];
+const US_BUTTONS = ['sc', 'inc', 'dec', 'hdc', 'dc', 'tr', 'ch', 'sk', 'sl st', 'mr'];
+const UK_BUTTONS = ['dc', 'inc', 'dec', 'htr', 'tr', 'dtr', 'ch', 'sk', 'sl st', 'mr'];
 
 export function StitchShortcutBar({
   terminology,

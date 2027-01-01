@@ -130,4 +130,34 @@ describe('crochet pattern parser & validator', () => {
     expect(validation.diagnostics.some((d) => d.code === 'INVALID_MULTIPLIER')).toBe(true);
     expect(validation.diagnostics.some((d) => d.code === 'UNKNOWN_TOKEN')).toBe(true);
   });
+
+  it('validates US fingerless glove with sk/ch open thumbhole', () => {
+    const glove = `
+      @color B #4E7A66
+      @color C #D9C8AE
+      R1: ch 24, sl st to join (24)
+      R2-R5 (BLO): 24 sc (24)
+      R6: [B] 24 hdc (24)
+      R7: [C] 24 sc (24)
+      R8-R9: [A] 24 sc (24)
+      R10: inc, sc, inc, 21 sc (26)
+      R11: inc, 3 sc, inc, 21 sc (28)
+      R12: inc, 5 sc, inc, 21 sc (30)
+      R13: inc, 7 sc, inc, 21 sc (32)
+      R14: inc, 9 sc, inc, 21 sc (34)
+      R15: inc, 11 sc, inc, 21 sc (36)
+      R16: 2 sc, ch 4, sk 14, 20 sc (26)
+      R17-R20: 26 sc (26)
+      R21: [B] 26 hdc (26)
+      R22 (BLO): [A] 26 sc (26)
+      R23: 26 sl st (26)
+    `;
+    const { parsed, validation } = analyzePattern(glove, 'US');
+    expect(validation.diagnostics).toEqual([]);
+    expect(validation.status).toBe('valid');
+    expect(validation.totals.rows).toBe(23);
+    const r16 = parsed.rows.find((r) => r.label === 'R16');
+    expect(r16?.consumed).toBe(36);
+    expect(r16?.produced).toBe(26);
+  });
 });

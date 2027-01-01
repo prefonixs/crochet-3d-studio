@@ -708,6 +708,10 @@ function parseTokens(
       canonical = 'ch';
       consumesPerUnit = 0;
       producesPerUnit = 1;
+    } else if (lowerWord === 'sk' || lowerWord === 'skip') {
+      canonical = 'sk';
+      consumesPerUnit = 1;
+      producesPerUnit = 0;
     } else if (lowerWord === 'inc') {
       canonical = 'inc';
       consumesPerUnit = 1;

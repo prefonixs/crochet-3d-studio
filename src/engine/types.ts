@@ -6,6 +6,7 @@ export type CanonicalStitch =
   | BaseStitch
   | 'sl_st'
   | 'ch'
+  | 'sk'
   | 'inc'
   | 'inc3'
   | 'dec'
