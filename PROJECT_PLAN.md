@@ -87,12 +87,15 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - [x] Integrate `three` (with `InstancedMesh` for 60fps mobile rendering of 1,000+ stitches)
 - [x] Build `CrochetScene`, `StitchInstances`, and touch-friendly `CameraControls`
 
-### Phase 4 — Crochet Tracker Mode
-- [ ] Build `CrochetModeBar`, `RepeatChecklist`, and `ProgressControls`
-- [ ] Highlight current row/stitch in the 3D scene and editor
-- [ ] Autosave tracker state via `storageRepository.saveProgress()`
+### Phase 4 — Crochet Tracker Mode (Complete)
+- [x] Build `CrochetModeBar`, `RepeatChecklist`, and `ProgressControls`
+- [x] Highlight current row/stitch in the 3D scene and editor
+- [x] Highlight active editor cursor row in green in the 3D viewer (complements red error highlight; subtle scale pop so it stays visible on dark yarn)
+- [x] Autosave tracker state via `storageRepository.saveProgress()`
 
 ### Phase 5 — Polish & Free-Tier Deployment
+- [ ] Replace static Templates dropdown with zero-AI Parametric Pattern Builder (base shapes + size/cuff/gusset/stripe sliders + optional tapestry pixel-grid motif painter compiling to guaranteed-valid US/UK shorthand)
+- [ ] Add optional non-AI browser-native voice dictation (Web Speech API `SpeechRecognition`) button on `StitchShortcutBar` with deterministic crochet phrase-to-shorthand mapping (gracefully hidden on unsupported browsers)
 - [ ] Replace placeholder PNG icons with final branded artwork
 - [ ] Offline, installability, and mobile Safari/Chrome QA pass
 - [ ] Configure deployment on Vercel or Cloudflare Pages ($0/month free tier)
@@ -114,6 +117,9 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - Phase 3 3D viewer: lazy-loaded vanilla Three.js `InstancedMesh` viewer (`src/components/viewer3d/StitchInstances.ts`, `CameraControls.tsx`, `CrochetScene.tsx`) with `Yarn` / `Both` / `Graph` modes, auto-rotate, reset camera, touch `OrbitControls`, `ResizeObserver`, and warm 3-point lighting wired into `StudioPage`.
 - Deployment & bundling: `vercel.json` SPA rewrite for `/studio/:projectId` deep links and `manualChunks` (`three-vendor`, `mui-vendor`, `react-vendor`) in `vite.config.ts`.
 - Skip (`sk`) & asymmetric thumb-gusset extrusion: added `sk`/`skip` stitch support (`parser.ts`, `graphBuilder.ts`, `StitchShortcutBar.tsx`) leaving true open thumbholes/eyelets for inline `ch N, sk M` bridges, upgraded `solver3d.ts` with parent-anchored asymmetric radial extrusion and Cartesian chain-bridge interpolation, added built-in **Fingerless Glove** (US/UK) templates in `PatternEditor.tsx`, and added unit tests in `engine.test.ts` and `graphAndSolver.test.ts`.
+- Roadmap additions: added green active-cursor-row 3D highlight (Phase 4) and optional non-AI browser-native voice dictation via Web Speech API `SpeechRecognition` (Phase 5) to the phased checklist.
+- Phase 4 roadmap updates: added zero-AI Parametric Pattern Builder (Phase 5) and optional Text-to-Pattern AI Assistant (v2 backlog).
+- Phase 4 Crochet Tracker Mode: pure tracker step engine (`src/engine/trackerSteps.ts` + 4 Vitest unit tests in `src/engine/__tests__/trackerSteps.test.ts`), `CrochetModeBar`, `RepeatChecklist`, `ProgressControls`, green active-cursor-row & tracker-progress 3D highlighting (`StitchInstances.ts`, `CrochetScene.tsx`), active line gutter highlighting in `PatternEditor.tsx`, and debounced IndexedDB progress autosave wired in `StudioPage.tsx`.
 
 ### Altered
 - Adapted `PWA_PLAYBOOK.md` full-stack blueprint to local-first v1 (removed Spring Boot/PostgreSQL/JWT/Cloudinary from v1 phases; deferred to v2 backlog).
@@ -133,3 +139,4 @@ Soft-deleted records are included in exports so Trash state and higher `version`
 - **PDF & Printable Chart Export:** Export clean stitch counts, diagrams, and written patterns as PDF.
 - **Project Media Storage:** Progress photos backed by Cloudinary free tier.
 - **Community Pattern Sharing:** Shareable read-only pattern links and import gallery.
+- **Optional Text-to-Pattern AI Assistant:** Free-tier fast LLM (e.g., Gemini Flash-Lite via BYOK or free Vercel Serverless Function) paired with `validator.ts` auto-verification for open-ended prose-to-shorthand conversion.

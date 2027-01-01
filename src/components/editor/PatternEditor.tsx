@@ -48,6 +48,8 @@ interface PatternEditorProps {
   validation: ValidationResult;
   saveStatus: SaveStatus;
   onApplyTemplate: (templateText: string) => void;
+  activeLine?: number | null;
+  onActiveLineChange?: (lineNumber: number) => void;
 }
 
 const PRESET_SWATCHES = [
@@ -228,6 +230,8 @@ export const PatternEditor = forwardRef<PatternEditorHandle, PatternEditorProps>
       validation,
       saveStatus,
       onApplyTemplate,
+      activeLine,
+      onActiveLineChange,
     },
     ref
   ) {
@@ -266,12 +270,22 @@ export const PatternEditor = forwardRef<PatternEditorHandle, PatternEditorProps>
       return set;
     }, [validation.diagnostics]);
 
+    const emitActiveLineFromTextarea = (el: HTMLTextAreaElement) => {
+      if (!onActiveLineChange) return;
+      const pos = el.selectionStart ?? 0;
+      const lineNumber = el.value.slice(0, pos).split(/\r?\n/).length;
+      onActiveLineChange(lineNumber);
+    };
+
     const applyTextEdit = (
       nextValue: string,
       caretStart: number,
       caretEnd: number = caretStart
     ) => {
       onChange(nextValue);
+      if (onActiveLineChange) {
+        onActiveLineChange(nextValue.slice(0, caretStart).split(/\r?\n/).length);
+      }
       requestAnimationFrame(() => {
         const el = textareaRef.current;
         if (!el) return;
@@ -326,6 +340,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, PatternEditorProps>
         const end = start + allLines[clamped - 1].length;
         el.focus();
         el.setSelectionRange(start, end);
+        onActiveLineChange?.(clamped);
         const lineHeightPx = 24;
         el.scrollTop = Math.max(0, (clamped - 2) * lineHeightPx);
       },
@@ -525,6 +540,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, PatternEditorProps>
               const ln = idx + 1;
               const isErr = errorLines.has(ln);
               const isWarn = !isErr && warningLines.has(ln);
+              const isActive = !isErr && !isWarn && activeLine === ln;
               return (
                 <Box
                   key={ln}
@@ -536,8 +552,11 @@ export const PatternEditor = forwardRef<PatternEditorHandle, PatternEditorProps>
                       ? 'error.main'
                       : isWarn
                         ? 'warning.main'
-                        : 'text.secondary',
-                    fontWeight: isErr || isWarn ? 700 : 400,
+                        : isActive
+                          ? '#22C55E'
+                          : 'text.secondary',
+                    fontWeight: isErr || isWarn || isActive ? 700 : 400,
+                    borderLeft: isActive ? '2px solid #22C55E' : '2px solid transparent',
                   }}
                 >
                   {ln}
@@ -551,8 +570,21 @@ export const PatternEditor = forwardRef<PatternEditorHandle, PatternEditorProps>
             component="textarea"
             ref={textareaRef}
             value={value}
-            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-              onChange(e.target.value)
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
+              onChange(e.target.value);
+              emitActiveLineFromTextarea(e.currentTarget);
+            }}
+            onClick={(e: React.MouseEvent<HTMLTextAreaElement>) =>
+              emitActiveLineFromTextarea(e.currentTarget)
+            }
+            onKeyUp={(e: React.KeyboardEvent<HTMLTextAreaElement>) =>
+              emitActiveLineFromTextarea(e.currentTarget)
+            }
+            onSelect={(e: React.SyntheticEvent<HTMLTextAreaElement>) =>
+              emitActiveLineFromTextarea(e.currentTarget)
+            }
+            onFocus={(e: React.FocusEvent<HTMLTextAreaElement>) =>
+              emitActiveLineFromTextarea(e.currentTarget)
             }
             onScroll={handleEditorScroll}
             placeholder={

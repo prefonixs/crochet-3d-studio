@@ -9,6 +9,7 @@ import type { SolvedMesh, StitchGraph } from '../../engine';
 import { CameraControls } from './CameraControls';
 import {
   createStitchInstances,
+  type SceneHighlight,
   type StitchInstanceBundle,
   type ViewerDisplayMode,
 } from './StitchInstances';
@@ -20,6 +21,7 @@ export interface CrochetSceneProps {
   defaultColor: string;
   errorLines: Set<number>;
   darkMode: boolean;
+  highlight?: SceneHighlight;
 }
 
 const MODE_ORDER: ViewerDisplayMode[] = ['yarn', 'both', 'graph'];
@@ -36,6 +38,7 @@ export function CrochetScene({
   defaultColor,
   errorLines,
   darkMode,
+  highlight,
 }: CrochetSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -205,13 +208,30 @@ export function CrochetScene({
   useEffect(() => {
     const instances = instancesRef.current;
     if (!instances) return;
-    instances.update(graph, solved, yarnPalette, defaultColor, errorLines, darkMode);
+    instances.update(
+      graph,
+      solved,
+      yarnPalette,
+      defaultColor,
+      errorLines,
+      darkMode,
+      highlight
+    );
 
     if (graph.nodes.length > 0 && !hasFramedRef.current) {
       hasFramedRef.current = true;
       resetCameraToRadius(solved.bounds.radius);
     }
-  }, [graph, solved, yarnPalette, defaultColor, errorLines, darkMode, resetCameraToRadius]);
+  }, [
+    graph,
+    solved,
+    yarnPalette,
+    defaultColor,
+    errorLines,
+    darkMode,
+    highlight,
+    resetCameraToRadius,
+  ]);
 
   const handleCycleDisplayMode = () => {
     setDisplayMode((prev) => MODE_ORDER[(MODE_ORDER.indexOf(prev) + 1) % MODE_ORDER.length]);

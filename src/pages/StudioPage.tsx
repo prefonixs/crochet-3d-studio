@@ -20,10 +20,19 @@ import ViewAgendaOutlinedIcon from '@mui/icons-material/ViewAgendaOutlined';
 import {
   storageRepository,
   type Pattern,
+  type Progress,
   type Project,
   type Terminology,
 } from '../db';
-import { analyzePattern, buildStitchGraph, solveStitchGraph } from '../engine';
+import {
+  analyzePattern,
+  buildStitchGraph,
+  buildTrackerRows,
+  computeStitchIndexFromChecklist,
+  solveStitchGraph,
+  syncChecklistToStitchIndex,
+  type TrackerRepeatStep,
+} from '../engine';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
   PatternEditor,
@@ -32,6 +41,10 @@ import {
 } from '../components/editor/PatternEditor';
 import { StitchShortcutBar } from '../components/editor/StitchShortcutBar';
 import { ValidationBanner } from '../components/editor/ValidationBanner';
+import { CrochetModeBar } from '../components/tracker/CrochetModeBar';
+import { ProgressControls } from '../components/tracker/ProgressControls';
+import { RepeatChecklist } from '../components/tracker/RepeatChecklist';
+import type { SceneHighlight } from '../components/viewer3d/StitchInstances';
 
 const CrochetScene = lazy(() => import('../components/viewer3d/CrochetScene'));
 
@@ -53,11 +66,23 @@ export function StudioPage() {
   const [yarnPalette, setYarnPalette] = useState<Record<string, string>>({});
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
 
+  // Active editor line (for green 3D highlight & gutter indicator)
+  const [activeEditorLine, setActiveEditorLine] = useState<number | null>(null);
+
+  // Tracker state
+  const [currentRowIndex, setCurrentRowIndex] = useState(0);
+  const [currentStitchIndex, setCurrentStitchIndex] = useState(0);
+  const [completedRepeats, setCompletedRepeats] = useState<Record<string, boolean>>({});
+  const [trackerNotes, setTrackerNotes] = useState('');
+  const [progressSaveStatus, setProgressSaveStatus] = useState<SaveStatus>('saved');
+
   const [sheetMode, setSheetMode] = useState<SheetMode>('split');
   const [sheetTab, setSheetTab] = useState<SheetTab>('editor');
 
   const patternRef = useRef<Pattern | null>(null);
+  const progressRef = useRef<Progress | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const progressSaveTimerRef = useRef<number | null>(null);
   const dirtyRef = useRef(false);
 
   useEffect(() => {
@@ -102,6 +127,25 @@ export function StudioPage() {
           });
         }
 
+        let existingProgress = await storageRepository.getProgress(primaryPattern.id);
+        if (!existingProgress) {
+          const now = new Date().toISOString();
+          existingProgress = await storageRepository.saveProgress({
+            id: crypto.randomUUID(),
+            projectId: foundProject.id,
+            patternId: primaryPattern.id,
+            currentRowIndex: 0,
+            currentStitchIndex: 0,
+            completedRepeats: {},
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: null,
+            version: 1,
+          });
+        }
+
+        if (!active) return;
+
         setProject(foundProject);
         setPattern(primaryPattern);
         patternRef.current = primaryPattern;
@@ -114,6 +158,13 @@ export function StudioPage() {
         );
         dirtyRef.current = false;
         setSaveStatus('saved');
+
+        progressRef.current = existingProgress;
+        setCurrentRowIndex(existingProgress.currentRowIndex);
+        setCurrentStitchIndex(existingProgress.currentStitchIndex);
+        setCompletedRepeats(existingProgress.completedRepeats ?? {});
+        setTrackerNotes(existingProgress.notes ?? '');
+        setProgressSaveStatus('saved');
       } catch (err) {
         if (active) {
           setLoadError(
@@ -130,6 +181,9 @@ export function StudioPage() {
       active = false;
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
+      }
+      if (progressSaveTimerRef.current !== null) {
+        window.clearTimeout(progressSaveTimerRef.current);
       }
     };
   }, [projectId]);
@@ -169,6 +223,57 @@ export function StudioPage() {
       }, 500);
     },
     [flushPatternSave]
+  );
+
+  const flushProgressSave = useCallback(
+    async (
+      nextRowIndex: number,
+      nextStitchIndex: number,
+      nextCompletedRepeats: Record<string, boolean>,
+      nextNotes: string
+    ) => {
+      const current = progressRef.current;
+      if (!current) return;
+      setProgressSaveStatus('saving');
+      try {
+        const saved = await storageRepository.saveProgress({
+          ...current,
+          currentRowIndex: nextRowIndex,
+          currentStitchIndex: nextStitchIndex,
+          completedRepeats: nextCompletedRepeats,
+          notes: nextNotes || undefined,
+        });
+        progressRef.current = saved;
+        setProgressSaveStatus('saved');
+      } catch {
+        setProgressSaveStatus('unsaved');
+      }
+    },
+    []
+  );
+
+  const scheduleProgressSave = useCallback(
+    (
+      nextRowIndex: number,
+      nextStitchIndex: number,
+      nextCompletedRepeats: Record<string, boolean>,
+      nextNotes: string
+    ) => {
+      setProgressSaveStatus('unsaved');
+      if (progressSaveTimerRef.current !== null) {
+        window.clearTimeout(progressSaveTimerRef.current);
+      }
+      progressSaveTimerRef.current = window.setTimeout(() => {
+        progressSaveTimerRef.current = null;
+        void flushProgressSave(
+          nextRowIndex,
+          nextStitchIndex,
+          nextCompletedRepeats,
+          nextNotes
+        );
+      }, 300);
+    },
+    [flushProgressSave]
   );
 
   const handleSourceChange = (next: string) => {
@@ -214,6 +319,7 @@ export function StudioPage() {
 
   const graph = useMemo(() => buildStitchGraph(parsed), [parsed]);
   const solved = useMemo(() => solveStitchGraph(graph), [graph]);
+  const trackerRows = useMemo(() => buildTrackerRows(parsed), [parsed]);
 
   const errorLines = useMemo(() => {
     const set = new Set<number>();
@@ -229,9 +335,180 @@ export function StudioPage() {
     [yarnPalette, parsed.paletteDeclarations]
   );
 
+  // Safely clamp tracker indices whenever pattern rows change
+  const maxRowIdx = Math.max(0, trackerRows.length - 1);
+  const clampedRowIndex =
+    trackerRows.length === 0 ? 0 : Math.min(currentRowIndex, maxRowIdx);
+  const activeTrackerRow = trackerRows[clampedRowIndex] ?? null;
+  const clampedStitchIndex = activeTrackerRow
+    ? Math.max(0, Math.min(currentStitchIndex, activeTrackerRow.totalStitches))
+    : 0;
+
+  const totalStitchesAll = useMemo(
+    () => trackerRows.reduce((sum, r) => sum + r.totalStitches, 0),
+    [trackerRows]
+  );
+
+  const completedStitchesTotal = useMemo(() => {
+    if (trackerRows.length === 0) return 0;
+    let sum = 0;
+    for (let i = 0; i < clampedRowIndex; i += 1) {
+      sum += trackerRows[i].totalStitches;
+    }
+    sum += clampedStitchIndex;
+    return Math.min(sum, totalStitchesAll);
+  }, [trackerRows, clampedRowIndex, clampedStitchIndex, totalStitchesAll]);
+
+  const isProjectComplete =
+    trackerRows.length > 0 &&
+    clampedRowIndex === trackerRows.length - 1 &&
+    clampedStitchIndex >= (activeTrackerRow?.totalStitches ?? 0);
+
+  const sceneHighlight = useMemo<SceneHighlight>(() => {
+    if (sheetTab === 'tracker' && activeTrackerRow) {
+      return {
+        mode: 'tracker',
+        trackerRowIndex: clampedRowIndex,
+        trackerStitchIndex: clampedStitchIndex,
+      };
+    }
+    return {
+      mode: 'editor',
+      activeSourceLine: activeEditorLine,
+    };
+  }, [
+    sheetTab,
+    activeTrackerRow,
+    clampedRowIndex,
+    clampedStitchIndex,
+    activeEditorLine,
+  ]);
+
+  const updateProgressState = (
+    nextRowIdx: number,
+    nextStitchIdx: number,
+    nextCompleted: Record<string, boolean>,
+    nextNotes: string = trackerNotes
+  ) => {
+    setCurrentRowIndex(nextRowIdx);
+    setCurrentStitchIndex(nextStitchIdx);
+    setCompletedRepeats(nextCompleted);
+    setTrackerNotes(nextNotes);
+    scheduleProgressSave(nextRowIdx, nextStitchIdx, nextCompleted, nextNotes);
+  };
+
+  const handleIncStitch = () => {
+    if (!activeTrackerRow) return;
+    if (clampedStitchIndex + 1 < activeTrackerRow.totalStitches) {
+      const nextStitch = clampedStitchIndex + 1;
+      const nextCompleted = syncChecklistToStitchIndex(
+        activeTrackerRow,
+        nextStitch,
+        completedRepeats
+      );
+      updateProgressState(clampedRowIndex, nextStitch, nextCompleted);
+    } else if (clampedRowIndex + 1 < trackerRows.length) {
+      // Finish current row checklist & auto-advance to next round
+      const nextCompleted = syncChecklistToStitchIndex(
+        activeTrackerRow,
+        activeTrackerRow.totalStitches,
+        completedRepeats
+      );
+      updateProgressState(clampedRowIndex + 1, 0, nextCompleted);
+    } else {
+      // Mark final stitch complete
+      const nextCompleted = syncChecklistToStitchIndex(
+        activeTrackerRow,
+        activeTrackerRow.totalStitches,
+        completedRepeats
+      );
+      updateProgressState(clampedRowIndex, activeTrackerRow.totalStitches, nextCompleted);
+    }
+  };
+
+  const handleDecStitch = () => {
+    if (!activeTrackerRow) return;
+    if (clampedStitchIndex > 0) {
+      const nextStitch = clampedStitchIndex - 1;
+      const nextCompleted = syncChecklistToStitchIndex(
+        activeTrackerRow,
+        nextStitch,
+        completedRepeats
+      );
+      updateProgressState(clampedRowIndex, nextStitch, nextCompleted);
+    } else if (clampedRowIndex > 0) {
+      const prevRow = trackerRows[clampedRowIndex - 1];
+      const nextStitch = Math.max(0, prevRow.totalStitches - 1);
+      const nextCompleted = syncChecklistToStitchIndex(
+        prevRow,
+        nextStitch,
+        completedRepeats
+      );
+      updateProgressState(clampedRowIndex - 1, nextStitch, nextCompleted);
+    }
+  };
+
+  const handlePrevRow = () => {
+    if (clampedRowIndex <= 0) return;
+    const prevRowIdx = clampedRowIndex - 1;
+    const prevRow = trackerRows[prevRowIdx];
+    const nextStitch = computeStitchIndexFromChecklist(prevRow, completedRepeats);
+    updateProgressState(prevRowIdx, nextStitch, completedRepeats);
+  };
+
+  const handleNextRow = () => {
+    if (!activeTrackerRow || clampedRowIndex + 1 >= trackerRows.length) return;
+    const nextCompleted = syncChecklistToStitchIndex(
+      activeTrackerRow,
+      activeTrackerRow.totalStitches,
+      completedRepeats
+    );
+    const nextRowIdx = clampedRowIndex + 1;
+    const nextRow = trackerRows[nextRowIdx];
+    const nextStitch = computeStitchIndexFromChecklist(nextRow, nextCompleted);
+    updateProgressState(nextRowIdx, nextStitch, nextCompleted);
+  };
+
+  const handleToggleStep = (step: TrackerRepeatStep) => {
+    if (!activeTrackerRow) return;
+    const nextCompleted = { ...completedRepeats };
+    if (nextCompleted[step.key]) {
+      delete nextCompleted[step.key];
+    } else {
+      nextCompleted[step.key] = true;
+    }
+    const nextStitch = computeStitchIndexFromChecklist(activeTrackerRow, nextCompleted);
+    updateProgressState(clampedRowIndex, nextStitch, nextCompleted);
+  };
+
+  const handleResetRow = () => {
+    if (!activeTrackerRow) return;
+    const nextCompleted = syncChecklistToStitchIndex(
+      activeTrackerRow,
+      0,
+      completedRepeats
+    );
+    updateProgressState(clampedRowIndex, 0, nextCompleted);
+  };
+
+  const handleResetProject = () => {
+    updateProgressState(0, 0, {}, trackerNotes);
+  };
+
+  const handleNotesChange = (nextNotes: string) => {
+    setTrackerNotes(nextNotes);
+    scheduleProgressSave(
+      clampedRowIndex,
+      clampedStitchIndex,
+      completedRepeats,
+      nextNotes
+    );
+  };
+
   const handleJumpToLine = (lineNumber: number) => {
     if (sheetMode === 'canvas') setSheetMode('split');
     setSheetTab('editor');
+    setActiveEditorLine(lineNumber);
     requestAnimationFrame(() => {
       editorRef.current?.jumpToLine(lineNumber);
     });
@@ -343,6 +620,7 @@ export function StudioPage() {
             defaultColor={project.defaultColor}
             errorLines={errorLines}
             darkMode={mode === 'dark'}
+            highlight={sceneHighlight}
           />
         </Suspense>
 
@@ -520,10 +798,10 @@ export function StudioPage() {
           </Typography>
         </Stack>
 
-        <ValidationBanner validation={validation} onJumpToLine={handleJumpToLine} />
-
         {sheetTab === 'editor' ? (
           <>
+            <ValidationBanner validation={validation} onJumpToLine={handleJumpToLine} />
+
             <PatternEditor
               ref={editorRef}
               value={sourceText}
@@ -535,6 +813,8 @@ export function StudioPage() {
               validation={validation}
               saveStatus={saveStatus}
               onApplyTemplate={handleApplyTemplate}
+              activeLine={activeEditorLine}
+              onActiveLineChange={setActiveEditorLine}
             />
 
             <StitchShortcutBar
@@ -547,6 +827,45 @@ export function StudioPage() {
                 editorRef.current?.wrapSelection(prefix, suffix)
               }
               onInsertNextRow={() => editorRef.current?.insertNextRow()}
+            />
+          </>
+        ) : activeTrackerRow ? (
+          <>
+            <CrochetModeBar
+              row={activeTrackerRow}
+              rowIndex={clampedRowIndex}
+              totalRows={trackerRows.length}
+              stitchIndex={clampedStitchIndex}
+              completedStitchesTotal={completedStitchesTotal}
+              totalStitchesAll={totalStitchesAll}
+              yarnPalette={effectivePalette}
+              defaultColor={project.defaultColor}
+              saveStatus={progressSaveStatus}
+              isProjectComplete={isProjectComplete}
+              onEditLine={handleJumpToLine}
+            />
+
+            <RepeatChecklist
+              row={activeTrackerRow}
+              completedRepeats={completedRepeats}
+              yarnPalette={effectivePalette}
+              defaultColor={project.defaultColor}
+              notes={trackerNotes}
+              onToggleStep={handleToggleStep}
+              onNotesChange={handleNotesChange}
+            />
+
+            <ProgressControls
+              canPrevRow={clampedRowIndex > 0}
+              canNextRow={clampedRowIndex + 1 < trackerRows.length}
+              canDecStitch={clampedStitchIndex > 0 || clampedRowIndex > 0}
+              isProjectComplete={isProjectComplete}
+              onPrevRow={handlePrevRow}
+              onNextRow={handleNextRow}
+              onDecStitch={handleDecStitch}
+              onIncStitch={handleIncStitch}
+              onResetRow={handleResetRow}
+              onResetProject={handleResetProject}
             />
           </>
         ) : (
@@ -562,12 +881,15 @@ export function StudioPage() {
           >
             <ChecklistIcon sx={{ fontSize: 42, color: 'text.secondary' }} />
             <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-              Crochet Tracker Mode (Phase 4)
+              No rounds to track yet
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 380 }}>
-              Step-by-step repeat checklists, stitch counter controls, and progress
-              highlighting in the 3D view will be added in Phase 4.
+              Write a crochet pattern or pick a template in the Editor tab first, then
+              switch back here to track your stitches live in 3D.
             </Typography>
+            <Button variant="outlined" onClick={() => setSheetTab('editor')}>
+              Open Editor
+            </Button>
           </Stack>
         )}
       </Box>

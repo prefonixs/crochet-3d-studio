@@ -151,3 +151,26 @@ export interface SolvedMesh {
   iterations: number;
   solveTimeMs: number;
 }
+
+export interface TrackerRepeatStep {
+  key: string;
+  label: string;
+  colorKey: string;
+  startStitch: number;
+  endStitch: number;
+  stitchCount: number;
+  isRepeat: boolean;
+  repeatIndex?: number;
+  repeatTotal?: number;
+}
+
+export interface TrackerRow {
+  rowIndex: number;
+  rowNumber: number;
+  label: string;
+  sourceLine: number;
+  rawBody: string;
+  totalStitches: number;
+  colorsUsed: string[];
+  steps: TrackerRepeatStep[];
+}

@@ -15,6 +15,11 @@ export function analyzePattern(
 export { buildStitchGraph, getStitchHeight } from './graphBuilder';
 export { parsePattern } from './parser';
 export { solveStitchGraph } from './solver3d';
+export {
+  buildTrackerRows,
+  computeStitchIndexFromChecklist,
+  syncChecklistToStitchIndex,
+} from './trackerSteps';
 export { validatePattern } from './validator';
 export type {
   BaseStitch,
@@ -34,6 +39,8 @@ export type {
   StitchGraph,
   StitchNode,
   StitchNodeAst,
+  TrackerRepeatStep,
+  TrackerRow,
   ValidationDiagnostic,
   ValidationResult,
 } from './types';

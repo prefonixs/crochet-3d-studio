@@ -3,6 +3,13 @@ import type { SolvedMesh, StitchGraph } from '../../engine';
 
 export type ViewerDisplayMode = 'yarn' | 'both' | 'graph';
 
+export interface SceneHighlight {
+  mode: 'editor' | 'tracker';
+  activeSourceLine?: number | null;
+  trackerRowIndex?: number;
+  trackerStitchIndex?: number;
+}
+
 export interface StitchInstanceBundle {
   group: THREE.Group;
   update(
@@ -11,7 +18,8 @@ export interface StitchInstanceBundle {
     yarnPalette: Record<string, string>,
     defaultColor: string,
     errorLines: Set<number>,
-    darkMode: boolean
+    darkMode: boolean,
+    highlight?: SceneHighlight
   ): void;
   setDisplayMode(mode: ViewerDisplayMode): void;
   dispose(): void;
@@ -59,6 +67,8 @@ export function createStitchInstances(): StitchInstanceBundle {
   const posVec = new THREE.Vector3();
   const color = new THREE.Color();
   const errorTint = new THREE.Color('#D32F2F');
+  const activeGreenTint = new THREE.Color('#22C55E');
+  const mutedTint = new THREE.Color();
 
   const applyVisibility = () => {
     if (instancedMesh) {
@@ -72,11 +82,12 @@ export function createStitchInstances(): StitchInstanceBundle {
   return {
     group,
 
-    update(graph, solved, yarnPalette, defaultColor, errorLines, darkMode) {
+    update(graph, solved, yarnPalette, defaultColor, errorLines, darkMode, highlight) {
       const count = graph.nodes.length;
 
       lineMaterial.color.set(darkMode ? '#D8CFC4' : '#3E3630');
       lineMaterial.opacity = displayMode === 'graph' ? 0.82 : 0.42;
+      mutedTint.set(darkMode ? '#2C2724' : '#D8D1C7');
 
       if (count === 0) {
         if (instancedMesh) {
@@ -124,16 +135,51 @@ export function createStitchInstances(): StitchInstanceBundle {
 
         const heightScale = 0.72 + 0.34 * node.height;
         const widthScale = node.stitch === 'sl_st' ? 0.78 : node.stitch === 'ch' ? 0.84 : 1.0;
-        scaleVec.set(widthScale, heightScale, 0.92);
 
+        color.set(resolveHexColor(node.colorKey, yarnPalette, defaultColor));
+        let scaleBoost = 1.0;
+
+        if (errorLines.has(node.sourceLine)) {
+          color.lerp(errorTint, 0.55);
+        } else if (
+          highlight?.mode === 'editor' &&
+          highlight.activeSourceLine != null &&
+          node.sourceLine === highlight.activeSourceLine
+        ) {
+          // Green active cursor-row highlight with subtle scale pop (visible on dark yarn)
+          color.lerp(activeGreenTint, 0.58);
+          scaleBoost = 1.12;
+        } else if (
+          highlight?.mode === 'tracker' &&
+          highlight.trackerRowIndex !== undefined
+        ) {
+          const activeRow = highlight.trackerRowIndex;
+          const activeStitch = highlight.trackerStitchIndex ?? 0;
+
+          if (node.rowIndex < activeRow) {
+            // Completed earlier round: full vibrant yarn color
+            scaleBoost = 1.0;
+          } else if (node.rowIndex === activeRow) {
+            if (node.stitchIndexInRow < activeStitch) {
+              scaleBoost = 1.0;
+            } else if (node.stitchIndexInRow === activeStitch) {
+              color.lerp(activeGreenTint, 0.78);
+              scaleBoost = 1.22;
+            } else {
+              color.lerp(activeGreenTint, 0.28);
+              scaleBoost = 1.04;
+            }
+          } else {
+            // Future rounds: soft muted ghost preview
+            color.lerp(mutedTint, 0.62);
+            scaleBoost = 0.86;
+          }
+        }
+
+        scaleVec.set(widthScale * scaleBoost, heightScale * scaleBoost, 0.92 * scaleBoost);
         instanceMatrix.copy(basisMatrix).scale(scaleVec);
         instanceMatrix.setPosition(posVec);
         instancedMesh.setMatrixAt(i, instanceMatrix);
-
-        color.set(resolveHexColor(node.colorKey, yarnPalette, defaultColor));
-        if (errorLines.has(node.sourceLine)) {
-          color.lerp(errorTint, 0.45);
-        }
         instancedMesh.setColorAt(i, color);
       }
 
